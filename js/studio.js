@@ -285,6 +285,18 @@ function renderInsights() {
 
 /* ------------------------------------------------------------- CREATE */
 function renderCreate() {
+  /* content lives in Supabase, and writes are role-checked there */
+  if (!AUTH.isSignedIn()) {
+    $('#view').innerHTML = `<div class="view-head"><div><h1>${ic('circle-plus')} প্রশ্ন তৈরি</h1>
+      <p class="muted" style="margin:0">নতুন প্রশ্ন ও বিষয় সংরক্ষণ করতে সাইন ইন করুন</p></div></div>
+      <div class="card empty"><span class="big">${ic('lock')}</span><b>সাইন ইন দরকার</b>
+        <p class="muted">প্রশ্ন ও উত্তর Supabase-এ সংরক্ষিত হয়, তাই নতুন কনটেন্ট যোগ করতে অ্যাকাউন্ট লাগবে।<br>
+        প্রশ্নব্যাংক, প্র্যাকটিস ও প্রশ্নপত্র গেস্ট হিসেবে সবই ব্যবহার করতে পারবেন।</p>
+        <div class="row" style="justify-content:center"><button class="btn primary" onclick="AUTH_UI.open('in')">সাইন ইন</button>
+        <button class="btn" onclick="AUTH_UI.open('up')">অ্যাকাউন্ট খুলুন</button></div></div>`;
+    return;
+  }
+  const canManageStructure = AUTH.isAdmin();
   $('#view').innerHTML = `
   <div class="view-head"><div><h1>${ic('circle-plus')} প্রশ্ন তৈরি ও পরিচালনা</h1><p class="muted" style="margin:0">নতুন প্রশ্ন যোগ করুন, ইমপোর্ট করুন, এক্সপোর্ট করুন</p></div></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
@@ -315,12 +327,12 @@ function renderCreate() {
       <div class="card mb"><h3>${ic('download')} এক্সপোর্ট</h3>
         <div class="row"><button class="btn" id="e-json">JSON</button><button class="btn" id="e-csv">CSV</button><button class="btn" id="e-mine">শুধু আমার প্রশ্ন</button></div>
       </div>
-      <div class="card mb"><h3>${ic('school')} নতুন বিষয় / অধ্যায়</h3>
+      ${canManageStructure ? `<div class="card mb"><h3>${ic('school')} নতুন বিষয় / অধ্যায়</h3>
         <label class="f">বিষয়ের নাম (বাংলা)</label><input class="input" id="s-name" placeholder="যেমন: পদার্থবিজ্ঞান">
         <div class="row mt"><button class="btn" id="s-add">${ic('circle-plus')} বিষয় যোগ</button></div>
         <label class="f">অধ্যায়ের নাম</label><input class="input" id="ch-name" placeholder="যেমন: অধ্যায়-১: গতিবিদ্যা">
         <div class="row mt"><button class="btn" id="ch-add">${ic('circle-plus')} অধ্যায় যোগ (নির্বাচিত বিষয়ে)</button></div>
-      </div>
+      </div>` : ''}
       <div class="card"><h3>${ic('trash')} আমার প্রশ্নসমূহ</h3>
         ${qs().filter(q => q.source === 'custom').map(q => `<div class="row spread" style="padding:.35rem 0;border-bottom:1px solid var(--line)"><span class="small">${esc(q.question_bn)}</span><span class="row"><button class="btn sm ghost" data-open="${esc(q.id)}">দেখুন</button><button class="btn sm danger" data-del="${esc(q.id)}">মুছুন</button></span></div>`).join('') || '<p class="muted small">এখনো কোনো নিজস্ব প্রশ্ন নেই।</p>'}
       </div>
@@ -348,7 +360,14 @@ function renderCreate() {
       topic_tags: $('#c-tags').value.split(',').map(x => x.trim()).filter(Boolean),
       source: 'custom', is_published: true, created_at: new Date().toISOString(),
     };
-    await DB.upsertQuestion(q); toast('প্রশ্ন সংরক্ষিত'); renderCreate();
+    q.created_by = AUTH.user.id;
+    q.status = 'published';
+    const d = LOADER.start('সংরক্ষণ হচ্ছে…');
+    try {
+      const { error } = await AUTH.client.from('questions').upsert(q);
+      if (error) throw error;
+      d(); toast('প্রশ্ন সংরক্ষিত'); await DB.refreshBank(); renderCreate();
+    } catch (e) { d(); toast(e.message || 'সংরক্ষণ ব্যর্থ', 'err'); }
   };
   const importRows = async rows => {
     let n = 0;
@@ -358,9 +377,12 @@ function renderCreate() {
         is_extra: false, q_no: 0, question_bn: r.question_bn, question_en: r.question_en || '', answer_bn: r.answer_bn || '', answer_en: '',
         alternatives: r.alternatives || [], board_years: r.board_years || [], board_count: (r.board_years || []).length,
         importance_score: 0, importance_tier: 'normal', topic_tags: r.topic_tags || [], source: 'imported', is_published: true, created_at: new Date().toISOString() };
-      await DB.upsertQuestion(q); n++;
+      q.created_by = AUTH.user.id; q.status = 'draft';
+      const { error } = await AUTH.client.from('questions').insert(q);
+      if (error) throw error;
+      n++;
     }
-    toast(`${num(n)}টি প্রশ্ন ইমপোর্ট হয়েছে`); renderCreate();
+    toast(`${num(n)}টি প্রশ্ন ইমপোর্ট হয়েছে`); await DB.refreshBank(); renderCreate();
   };
   $('#i-parse').onclick = async () => {
     const raw = $('#i-text').value.trim(); if (!raw) { toast('টেক্সট পেস্ট করুন', 'err'); return; }
@@ -395,12 +417,13 @@ function renderCreate() {
     download('question-bank.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv;charset=utf-8');
   };
   $('#e-mine').onclick = () => download('my-questions.json', JSON.stringify(qs().filter(q => q.source !== 'bank'), null, 2), 'application/json');
-  $('#s-add').onclick = async () => {
+  const sAdd = $('#s-add'), chAdd = $('#ch-add');
+  if (sAdd) sAdd.onclick = async () => {
     const name = $('#s-name').value.trim(); if (!name) { toast('নাম লিখুন', 'err'); return; }
     const s = { id: 'sub-' + uid().slice(0, 8), name_bn: name, name_en: '', color: '#4f46e5', icon: 'book-open', sort_order: DB.store.subjects.length };
     await DB.upsertSubject(s); toast('বিষয় যোগ হয়েছে'); renderCreate();
   };
-  $('#ch-add').onclick = async () => {
+  if (chAdd) chAdd.onclick = async () => {
     const name = $('#ch-name').value.trim(); if (!name) { toast('নাম লিখুন', 'err'); return; }
     const sid = $('#c-subject').value;
     const n = DB.store.chapters.filter(c => c.subject_id === sid).length + 1;
@@ -408,5 +431,13 @@ function renderCreate() {
     toast('অধ্যায় যোগ হয়েছে'); renderCreate();
   };
   $$('#view [data-open]').forEach(b => b.onclick = () => openQuestion(b.dataset.open));
-  $$('#view [data-del]').forEach(b => b.onclick = async () => { if (await confirmDlg('মুছুন?', 'এই প্রশ্ন মুছে ফেলা হবে।')) { await DB.deleteQuestion(b.dataset.del); renderCreate(); } });
+  $$('#view [data-del]').forEach(b => b.onclick = async () => {
+    if (!await confirmDlg('মুছুন?', 'এই প্রশ্ন মুছে ফেলা হবে।')) return;
+    const d = LOADER.start('মুছে ফেলা হচ্ছে…');
+    try {
+      const { error } = await AUTH.client.from('questions').delete().eq('id', b.dataset.del);
+      if (error) throw error;
+      d(); toast('মুছে ফেলা হয়েছে'); await DB.refreshBank(); renderCreate();
+    } catch (e) { d(); toast(e.message || 'ব্যর্থ', 'err'); }
+  });
 }

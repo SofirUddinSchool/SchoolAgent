@@ -194,12 +194,15 @@ function openQuestion(id) {
 }
 
 /* ------------------------------------------------------------- router */
-const ROUTES = ['home', 'bank', 'practice', 'builder', 'saved', 'insights', 'create'];
+const ROUTES = ['home', 'bank', 'practice', 'builder', 'saved', 'insights', 'create', 'account',
+                'dashboard', 'questions', 'lessons', 'tools'];
 function render() {
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.route === S.route));
   $('#sidebar').classList.remove('open');
   ({ home: renderHome, bank: renderBank, practice: renderPractice, builder: renderBuilder,
-     saved: renderSaved, insights: renderInsights, create: renderCreate }[S.route] || renderHome)();
+     saved: renderSaved, insights: renderInsights, create: renderCreate, account: renderAccount,
+     dashboard: renderDashboard, questions: renderQuestions, lessons: renderLessons,
+     tools: renderTools }[S.route] || renderHome)();
   refreshCounts();
 }
 function refreshCounts() {
@@ -334,6 +337,8 @@ function emptyState(title, sub) {
 
 /* ------------------------------------------------------------- init */
 document.addEventListener('DOMContentLoaded', async () => {
+  showSkeleton(S.route || 'home', 'অ্যাপ চালু হচ্ছে…');
+  const boot = LOADER.start('অ্যাপ চালু হচ্ছে…');
   $('#device-id').textContent = DB.deviceId.slice(0, 8);
   const theme = localStorage.getItem('ms_theme') || 'light';
   document.documentElement.dataset.theme = theme;
@@ -353,8 +358,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   }, 250));
   window.addEventListener('hashchange', route);
 
-  await DB.loadBank();
-  await DB.loadUserData();
+  /* auth first: a confirmed-email redirect can create a session on arrival */
+  try { AUTH.init(); await AUTH.restore(); } catch (e) { console.warn('auth restore failed', e); }
+  await AUTH_UI.handleRedirect().catch(() => {});
+  refreshAuthUI();
+  AUTH.onChange(() => refreshAuthUI());
+
+  await LOADER.track(DB.loadBank(), 'প্রশ্নব্যাংক লোড হচ্ছে…');
+  LOADER.track(DB.loadUserData(), 'আপনার ডেটা আনা হচ্ছে…').catch(() => {});
   DB.flushQueue();
+  boot();
   route();
 });

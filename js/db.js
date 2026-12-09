@@ -77,6 +77,7 @@ const DB = (() => {
       board_count: r.board_count || 0, importance_score: r.importance_score || 0,
       importance_tier: r.importance_tier || 'normal', topic_tags: r.topic_tags || [],
       source: r.source || 'bank', is_published: r.is_published !== false,
+      status: r.status || 'published',
       created_at: r.created_at || null,
     };
   }
@@ -142,7 +143,7 @@ const DB = (() => {
     persist();
 
     /* 3) first-run auto-seed: upload bundled bank so Supabase becomes canonical */
-    if (sb && cfg.autoSeedBank && bundled.length && remote.length === 0) {
+    if (sb && cfg.autoSeedBank && bundled.length && remote.length === 0 && !ls.get('ms_seeded', false)) {
       autoSeed(bundled).catch(e => console.warn('Auto-seed failed', e));
     }
     return store.questions;
@@ -185,6 +186,7 @@ const DB = (() => {
       if (error) throw error;
       done += chunk.length;
     }
+    ls.set('ms_seeded', true);
     toast('প্রশ্নব্যাংক সিঙ্ক সম্পন্ন', 'ok');
     return done;
   }
@@ -274,5 +276,7 @@ const DB = (() => {
     store, deviceId, isBookmarked, loadBank, loadUserData, flushQueue, updateSyncBadge,
     toggleBookmark, savePaper, deletePaper, logPractice, upsertQuestion, deleteQuestion,
     upsertSubject, upsertChapter, seedBankNow,
+    refreshBank: loadBank,          // re-pull from Supabase after admin edits
+    saveLocal: persist,
   };
 })();

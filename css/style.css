@@ -222,3 +222,94 @@ details.faq summary{cursor:pointer;font-weight:700;padding:.4rem 0}
 .chip .fa-solid{font-size:.85em}
 h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 .side .foot .btn .fa-solid{font-size:1rem}
+
+/* ==========================================================================
+   Loading — top progress bar + skeletons
+   ========================================================================== */
+#topbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:400;opacity:0;transition:opacity .25s;pointer-events:none}
+#topbar>i{display:block;height:100%;width:0;border-radius:0 3px 3px 0;
+  background:linear-gradient(90deg,var(--brand),#06b6d4,#22d3ee);
+  box-shadow:0 0 10px rgba(79,70,229,.5);transition:width .3s ease}
+#topbar-label{position:fixed;top:10px;left:50%;transform:translate(-50%,-8px);z-index:401;
+  background:var(--ink);color:var(--bg-2);font-size:.8rem;font-weight:600;padding:.32rem .8rem;
+  border-radius:99px;opacity:0;transition:.2s;pointer-events:none;box-shadow:var(--shadow-lg);white-space:nowrap}
+#topbar-label.show{opacity:1;transform:translate(-50%,0)}
+
+@keyframes shimmer{100%{background-position:-200% 0}}
+.skl{background:linear-gradient(90deg,var(--line) 25%,var(--bg) 37%,var(--line) 63%);
+  background-size:200% 100%;animation:shimmer 1.4s ease-in-out infinite;border-radius:7px}
+[data-theme="dark"] .skl{background:linear-gradient(90deg,#1b2740 25%,#243250 37%,#1b2740 63%);background-size:200% 100%}
+.skl-line{height:.72rem;margin-bottom:.5rem}
+.skl-chip{width:74px;height:1.35rem;border-radius:99px}
+.skl-icon{width:38px;height:38px;border-radius:10px}
+.skl-num{width:64px;height:1.7rem;margin:.45rem 0 .5rem}
+.skl-bar{height:8px;border-radius:99px;margin-top:.8rem}
+.skl-input{width:150px;height:2.35rem;border-radius:var(--radius-s)}
+.skl-block{height:90px;border-radius:var(--radius-s);margin-top:.7rem}
+.skl-card{pointer-events:none}
+.skl-wrap .card{box-shadow:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ==========================================================================
+   Auth + account
+   ========================================================================== */
+.auth-dialog{max-width:440px}
+.auth-head{display:flex;gap:.75rem;align-items:center;margin-bottom:1rem}
+.auth-mark{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--brand),#06b6d4);color:#fff;font-size:1.15rem}
+.auth-head .icon-btn{margin-left:auto}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;background:var(--bg);padding:.3rem;border-radius:var(--radius-s);margin-bottom:.4rem}
+.auth-tab{border:0;background:transparent;padding:.5rem .6rem;border-radius:8px;cursor:pointer;font-weight:700;font-size:.88rem;color:var(--ink-2)}
+.auth-tab.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+.link-btn{border:0;background:none;color:var(--brand);cursor:pointer;font-size:.85rem;font-weight:600;padding:0}
+.w-full{width:100%;justify-content:center}
+
+#auth-box{margin-bottom:.6rem}
+.acct{display:flex;align-items:center;gap:.6rem;width:100%;padding:.45rem .5rem;border:1px solid var(--line);
+  background:var(--card);border-radius:var(--radius-s);cursor:pointer;text-align:left;transition:.15s}
+.acct:hover{border-color:var(--brand)}
+.acct .avatar{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--brand);color:#fff;font-weight:800;font-size:.9rem;text-transform:uppercase}
+.acct-meta{display:flex;flex-direction:column;line-height:1.25;min-width:0;flex:1}
+.acct-meta b{font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct>i{margin-left:auto;color:var(--ink-3);font-size:.75rem}
+
+.nav-sep{height:1px;background:var(--line);margin:.6rem .3rem}
+.nav-label{display:block;font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);padding:.2rem .75rem .35rem}
+.plain{list-style:none;padding:0;margin:.4rem 0}
+.plain li{padding:.35rem 0;font-size:.9rem;display:flex;gap:.5rem;align-items:center;border-bottom:1px solid var(--line)}
+.plain li i{color:var(--brand)}
+
+/* ==========================================================================
+   Dashboard / question manager / lessons / tools
+   ========================================================================== */
+.list-row{padding:.45rem 0;border-bottom:1px solid var(--line)}
+.qm-row{padding:.85rem 1rem}
+.quick-answer{border-top:1px dashed var(--line);padding-top:.6rem}
+.stage{border:1px solid var(--line);border-radius:var(--radius-s);padding:.7rem;margin-bottom:.6rem;background:var(--bg-2)}
+.pick-list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-s)}
+.pick-row{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem .7rem;border-bottom:1px solid var(--line);cursor:pointer}
+.pick-row:hover{background:var(--bg)}
+.pick-row.on{background:var(--brand-soft)}
+.pick-row input{margin-top:.2rem}
+.lesson-card{transition:.18s}
+.lesson-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.table-wrap{overflow-x:auto}
+.routine-table td{padding:.3rem;min-width:96px}
+.routine-cell{width:100%;min-height:44px;border:1px dashed var(--line);border-radius:8px;background:var(--bg-2);
+  cursor:pointer;font-size:.82rem;padding:.3rem;line-height:1.3}
+.routine-cell:hover{border-color:var(--brand);color:var(--brand)}
+.notice{border-left:3px solid var(--brand);background:var(--bg);padding:.6rem .8rem;border-radius:0 var(--radius-s) var(--radius-s) 0;margin-bottom:.5rem}
+.print-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
+.print-head h1{margin:0;font-size:20px}
+.print-table{width:100%;border-collapse:collapse;font-size:.8rem}
+.print-table th,.print-table td{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}
+
+@media (max-width:640px){
+  .qm-row .row{flex-wrap:wrap}
+  .auth-dialog{max-width:100%}
+}
+@media print{
+  #topbar,#topbar-label{display:none!important}
+}

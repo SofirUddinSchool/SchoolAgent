@@ -26,8 +26,14 @@ ICONS = [
     "folder-open", "folder", "file-import", "download", "cloud-arrow-up", "school",
     "tags", "lightbulb", "eye", "forward-step", "inbox", "hand-sparkles",
     "xmark", "check", "circle-check", "circle-half-stroke", "circle-xmark", "arrow-up",
-    "arrow-down", "book-bookmark", "desktop", "plug", "globe",
-    "sliders", "wifi", "plus",
+    "arrow-down", "book-bookmark", "desktop", "plug", "globe", "sliders",
+    "wifi", "plus", "user-plus", "right-to-bracket", "right-from-bracket", "lock",
+    "user", "id-card", "shield-halved", "clipboard-check", "calendar-days", "envelope",
+    "triangle-exclamation", "magnifying-glass-chart", "arrows-rotate", "book-open-reader", "chalkboard-user", "file-circle-plus",
+    "circle-exclamation", "arrow-up-right-from-square", "cloud", "list", "gear", "check-double",
+    "hourglass-half", "rectangle-list", "square-poll-vertical", "users", "user-shield", "pen",
+    "minus", "arrow-left", "circle-play", "eye-slash", "chevron-down", "chevron-left",
+    "chevron-right", "clipboard-list", "gauge", "layer-group", "list-check", "note-sticky",
 ]
 
 

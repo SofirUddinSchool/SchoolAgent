@@ -1,11 +1,14 @@
 /* My School — offline service worker
    Precaches the app shell; never caches API traffic (Supabase). */
-const CACHE = 'my-school-v3';
+const CACHE = 'my-school-v4';
 const SHELL = [
-  './', './index.html', './css/style.css',
-  './js/config.js', './js/utils.js', './js/db.js', './js/app.js', './js/studio.js',
+  './', './index.html', './css/icons.css', './css/style.css',
+  './js/config.js', './js/utils.js', './js/icons.js', './js/auth.js', './js/loading.js',
+  './js/db.js', './js/app.js', './js/studio.js', './js/auth-ui.js', './js/teacher.js',
   './data/questions.json', './manifest.json',
   './assets/icon-192.png', './assets/icon-512.png',
+  './assets/fonts/Mekholi-Regular.woff2', './assets/fonts/Mekholi-SemiBold.woff2',
+  './assets/fonts/Mekholi-Bold.woff2', './assets/fonts/fa-solid-900.woff2',
 ];
 
 self.addEventListener('install', e => {

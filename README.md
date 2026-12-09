@@ -19,7 +19,53 @@ papers, and get board-question intelligence — all backed by **Supabase**.
 | **Saved** | Bookmark suggestion list, print it, export JSON |
 | **Insights** | Year-wise board trend, chapter coverage, importance split, popular topics, “revise this” recommendations |
 | **Create** | Add questions (with alternatives, board years, tags), paste/file import, JSON/CSV export, add subjects & chapters |
-| **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), device-based sync — no login needed |
+| **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), top progress bar + skeleton screens |
+| **Auth** | Supabase email/password sign-in, roles (admin / teacher / student), account page |
+| **Dashboard** | Admin: question + answer management with progress tracking, filters, inline answer writing, full editor |
+| **Lesson plans** | Objectives, materials, timed stages, bank questions per stage, status, print/PDF |
+| **Class tools** | Weekly routine grid, attendance, marks sheets, notice board |
+
+## 🔐 Accounts, roles and the teacher area
+
+Sign-in is **Supabase Auth** (email + password). Guests can still browse the bank,
+practise and build papers — signing in unlocks the teacher area in the sidebar.
+
+| Role | Can do |
+|---|---|
+| **admin** | everything teachers can, **plus** the dashboard: edit/delete any question, write and publish answers, manage subjects & chapters, see who wrote what |
+| **teacher** | lesson plans, class tools, exam papers — and author their **own** questions (drafts) |
+| **student** | read the published bank, practise, build papers |
+
+**The first account that signs up automatically becomes admin** (`handle_new_user`
+trigger counts existing profiles). Everyone after that is a teacher; an admin can
+change a role directly in the dashboard → *profiles* via SQL or the table editor.
+
+> Sign-up currently uses **autoconfirm** because no SMTP provider is configured on
+> the project, so no confirmation email is needed and nobody can get locked out.
+> When you add SMTP (Auth → Emails), turn `mailer_autoconfirm` off again.
+
+### Managing questions & answers
+
+`প্রশ্ন তৈরি → ড্যাশবোর্ড` shows total / answered / missing / board / top counts,
+a per-subject answer-progress bar, and the question manager:
+
+- filter by subject, **answer missing / present**, status, or free text
+- write an answer inline straight from the list (`Ctrl+Enter` saves) — it is stored
+  in `questions.answer_bn` and the row is marked `published` with reviewer + timestamp
+- the full editor handles question/answer in Bangla and English, alternatives,
+  board years, importance, tags and status
+
+RLS does the enforcement, not the UI: anonymous visitors can only `select`
+published rows; teachers can only write rows where `created_by` is themselves;
+admins can write anything.
+
+### Teacher assistant tools
+
+- **Lesson plans** — title, subject, chapter, class, duration, learning objectives,
+  materials, timed stages with teacher/student activity, attach bank questions to a
+  stage, homework, notes, draft/ready/taught, print to paper.
+- **Class tools** — weekly routine grid (click a cell), attendance (names → present
+  list), marks sheet (name, mark per line, averages), notice board.
 
 ## 🚀 Run it
 
@@ -46,6 +92,9 @@ Or deploy to GitHub Pages / Netlify / Vercel as-is (it's a static site).
 
 ### How data flows
 
+0. **All 727 questions are stored in Supabase** (`public.questions`) — verified
+   server-side, with 0 orphaned chapter references. The app reads the bank from
+   there and falls back to the bundled `data/questions.json` only when offline.
 1. App loads the bundled bank (`data/questions.json`) instantly — works fully offline.
 2. If Supabase is reachable, it loads the canonical bank + your bookmarks/papers/practice.
 3. On first run with an empty `questions` table, the bundled bank is uploaded automatically.
@@ -97,12 +146,17 @@ js/config.js             Supabase URL + publishable anon key
 js/utils.js              helpers (Bangla numerals, search, toast, copy…)
 js/icons.js              ic() helper + emoji→icon migration for stored data
 js/db.js                 data layer: Supabase + offline mirror + sync queue + auto-seed
+js/auth.js               Supabase auth session + profile/role
+js/auth-ui.js            sign-in / sign-up dialog, account view, sidebar identity
+js/loading.js            top progress bar + skeleton placeholders
+js/teacher.js            dashboard, question manager/editor, lesson plans, class tools
 js/app.js                router, Home, Bank, question detail
 js/studio.js             Practice, Builder, Saved, Insights, Create
 data/questions.json      bundled bank (727 questions, offline copy)
 assets/fonts/            Mekholi weights + subset icon font
 assets/                  app icons
-supabase/schema.sql      database schema (run in SQL Editor)
+supabase/schema.sql      base schema (subjects, chapters, questions, papers…)
+supabase/schema_teacher_tools.sql  auth roles, lessons, teacher_records, RLS, views
 supabase/seed.sql        full bank seed (auto-generated)
 scripts/gen_seed.py      regenerate seed.sql from data/questions.json
 scripts/build_fa_subset.py  regenerate css/icons.css + icon font

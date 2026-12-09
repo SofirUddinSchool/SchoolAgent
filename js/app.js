@@ -195,13 +195,13 @@ function openQuestion(id) {
 
 /* ------------------------------------------------------------- router */
 const ROUTES = ['home', 'bank', 'practice', 'builder', 'saved', 'insights', 'create', 'account',
-                'dashboard', 'questions', 'lessons', 'tools'];
+                'dashboard', 'questions', 'answers', 'lessons', 'tools'];
 function render() {
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.route === S.route));
   $('#sidebar').classList.remove('open');
   ({ home: renderHome, bank: renderBank, practice: renderPractice, builder: renderBuilder,
      saved: renderSaved, insights: renderInsights, create: renderCreate, account: renderAccount,
-     dashboard: renderDashboard, questions: renderQuestions, lessons: renderLessons,
+     dashboard: renderDashboard, questions: renderQuestions, answers: renderAnswerUpload, lessons: renderLessons,
      tools: renderTools }[S.route] || renderHome)();
   refreshCounts();
 }

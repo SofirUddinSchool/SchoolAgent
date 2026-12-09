@@ -317,3 +317,10 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 /* backend error state on the sync badge */
 .sync-badge.err{background:#fee2e2;color:#991b1b}
 [data-theme="dark"] .sync-badge.err{background:#450a0a;color:#fca5a5}
+
+/* answer upload */
+.dropzone{display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:1.6rem 1rem;
+  border:2px dashed var(--line);border-radius:var(--radius);background:var(--bg-2);cursor:pointer;
+  text-align:center;transition:.15s}
+.dropzone:hover,.dropzone.over{border-color:var(--brand);background:var(--brand-soft)}
+.dropzone .big{font-size:1.6rem;color:var(--brand)}

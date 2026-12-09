@@ -21,7 +21,8 @@ papers, and get board-question intelligence — all backed by **Supabase**.
 | **Create** | Add questions (with alternatives, board years, tags), paste/file import, JSON/CSV export, add subjects & chapters |
 | **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), top progress bar + skeleton screens |
 | **Auth** | Supabase email/password sign-in, roles (admin / teacher / student), account page |
-| **Dashboard** | Admin: question + answer management with progress tracking, filters, inline answer writing, full editor |
+| **Dashboard** | Question + answer management with progress tracking, filters, inline answer writing, full editor |
+| **Answer upload** | Bulk-fill answers from **CSV or JSON**: drop a file, preview the match, confirm — one round trip per 100 rows |
 | **Lesson plans** | Objectives, materials, timed stages, bank questions per stage, status, print/PDF |
 | **Class tools** | Weekly routine grid, attendance, marks sheets, notice board |
 
@@ -55,9 +56,36 @@ a per-subject answer-progress bar, and the question manager:
 - the full editor handles question/answer in Bangla and English, alternatives,
   board years, importance, tags and status
 
+### Bulk answer upload (CSV / JSON)
+
+`শিক্ষক এরিয়া → উত্তর আপলোড` takes a spreadsheet and fills answers in one go.
+**Download the template** (it has every question with an empty `answer_bn`
+column), fill it, drag it back.
+
+Accepted columns — names are matched case-insensitively, extra columns are ignored:
+
+| Column | Aliases | Notes |
+|---|---|---|
+| `id` | `question_id`, `qid` | most reliable match |
+| `answer_bn` | `answer`, `উত্তর`, `ans` | Bangla answer |
+| `answer_en` | `english_answer` | English answer |
+| `q_no` + `subject_id` | `subject`, `বিষয়` | fallback when there is no `id` |
+| `question_bn` | `question`, `প্রশ্ন` | fallback: matches on question text |
+
+JSON accepts `[{...}]`, `{"answers":[...]}` or an id→answer map `{"t1-q-1":"…"}`.
+CSV handles quotes, embedded commas and newlines, CRLF, a BOM, and detects
+`,` / `;` / tab delimiters.
+
+Nothing is written until you confirm the preview, which shows every row, whether
+it matched a question, and why anything was rejected. Existing answers are
+**protected by default** — tick *ওভাররাইট করুন* to replace them. Uploads go
+through the `bulk_answers` RPC (100 rows per call) instead of one request per row.
+
 RLS does the enforcement, not the UI: anonymous visitors can only `select`
-published rows; teachers can only write rows where `created_by` is themselves;
-admins can write anything.
+published rows; teachers can fill **answers** on published questions but cannot
+change question text, alternatives or structure (a trigger enforces the column
+split, since a `WITH CHECK` does not apply to an `UPDATE`'s existing row); admins
+can write anything.
 
 ### Teacher assistant tools
 
@@ -150,6 +178,7 @@ js/auth.js               Supabase auth session + profile/role
 js/auth-ui.js            sign-in / sign-up dialog, account view, sidebar identity
 js/loading.js            top progress bar + skeleton placeholders
 js/teacher.js            dashboard, question manager/editor, lesson plans, class tools
+js/answers.js            CSV/JSON answer importer: parse, match, preview, bulk upload
 js/app.js                router, Home, Bank, question detail
 js/studio.js             Practice, Builder, Saved, Insights, Create
 data/questions.json      bundled bank (727 questions, offline copy)

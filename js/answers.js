@@ -1,0 +1,344 @@
+/* ==========================================================================
+   Answer upload — teachers paste or upload CSV / JSON to fill question answers.
+   Flow: file → parse → match each row to a question → preview → upload.
+   Nothing is written until the preview is confirmed.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ parsing */
+
+/* RFC-4180-ish CSV: quoted fields, escaped quotes, embedded newlines, CRLF,
+   BOM and a comma/semicolon/tab delimiter that is auto-detected. */
+function parseCSV(text) {
+  let src = String(text).replace(/^\uFEFF/, '');
+  if (!src.trim()) return { header: [], rows: [] };
+
+  const firstLine = src.slice(0, src.indexOf('\n') === -1 ? src.length : src.indexOf('\n'));
+  const counts = { ',': (firstLine.match(/,/g) || []).length, ';': (firstLine.match(/;/g) || []).length, '\t': (firstLine.match(/\t/g) || []).length };
+  const delim = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][1] > 0
+    ? Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] : ',';
+
+  const records = [];
+  let field = '', row = [], inQuotes = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+      continue;
+    }
+    if (ch === '"') { inQuotes = true; continue; }
+    if (ch === delim) { row.push(field); field = ''; continue; }
+    if (ch === '\r') continue;
+    if (ch === '\n') { row.push(field); records.push(row); row = []; field = ''; continue; }
+    field += ch;
+  }
+  if (field.length || row.length) { row.push(field); records.push(row); }
+
+  const clean = records.filter(r => r.some(c => String(c).trim() !== ''));
+  if (!clean.length) return { header: [], rows: [] };
+  const header = clean[0].map(h => String(h).trim());
+  const rows = clean.slice(1).map(cells => {
+    const o = {};
+    header.forEach((h, i) => { o[h] = cells[i] === undefined ? '' : String(cells[i]).trim(); });
+    return o;
+  });
+  return { header, rows, delim };
+}
+
+/* Accepts a JSON array, {"answers": [...]}, or {"<question id>": "answer"} */
+function parseAnswersJSON(text) {
+  const raw = JSON.parse(text);
+  if (Array.isArray(raw)) return raw;
+  if (raw && Array.isArray(raw.answers)) return raw.answers;
+  if (raw && Array.isArray(raw.questions)) return raw.questions;
+  if (raw && typeof raw === 'object') {
+    /* { "t1-q-1": "answer text", ... } */
+    return Object.entries(raw).map(([id, v]) => (typeof v === 'string'
+      ? { id, answer_bn: v }
+      : { id, ...(v || {}) }));
+  }
+  throw new Error('JSON ফরম্যাট বোঝা যায়নি');
+}
+
+/* Column aliases so people can use whatever header their sheet already has */
+const COL = {
+  id: ['id', 'question_id', 'questionid', 'qid', 'প্রশ্ন আইডি'],
+  q_no: ['q_no', 'qno', 'no', 'number', 'ক্রম', 'নম্বর', 'sl', 'sl_no', 'serial'],
+  answer_bn: ['answer_bn', 'answer', 'উত্তর', 'answer_bangla', 'bangla_answer', 'ans'],
+  answer_en: ['answer_en', 'english_answer', 'answer_english', 'ans_en'],
+  question_bn: ['question_bn', 'question', 'প্রশ্ন', 'question_bangla'],
+  subject_id: ['subject_id', 'subject', 'বিষয়', 'trade_id'],
+  chapter_id: ['chapter_id', 'chapter', 'অধ্যায়', 'chapter_num'],
+};
+
+function pickCol(obj, keys) {
+  for (const k of keys) {
+    const hit = Object.keys(obj).find(h => h.toLowerCase().trim() === k);
+    if (hit !== undefined && String(obj[hit]).trim() !== '') return String(obj[hit]).trim();
+  }
+  return '';
+}
+
+/* Turn parsed rows into {row, question, answer_bn, answer_en, reason} */
+function matchAnswerRows(rows) {
+  const byId = new Map(qs().map(q => [q.id, q]));
+  const byQNo = new Map();
+  qs().forEach(q => {
+    const k = `${q.subject_id}|${q.chapter_num}|${q.q_no}`;
+    if (!byQNo.has(k)) byQNo.set(k, q);
+  });
+
+  return rows.map((r, i) => {
+    const id = pickCol(r, COL.id);
+    const answer_bn = pickCol(r, COL.answer_bn);
+    const answer_en = pickCol(r, COL.answer_en);
+    let q = id ? byId.get(id) : null;
+
+    if (!q) {
+      /* try to locate by question text, then subject+chapter+number */
+      const qtext = pickCol(r, COL.question_bn);
+      if (qtext) q = qs().find(x => x.question_bn.trim() === qtext || x.question_bn.trim().startsWith(qtext.slice(0, 40)));
+    }
+    if (!q) {
+      const no = pickCol(r, COL.q_no);
+      const subj = pickCol(r, COL.subject_id);
+      const chapNum = pickCol(r, COL.chapter_id);
+      if (no && subj) {
+        const subjId = DB.store.subjects.find(s => s.id === subj || s.name_bn === subj || s.name_en === subj)?.id || subj;
+        const cands = qs().filter(x => x.subject_id === subjId && String(x.q_no) === String(no) &&
+          (!chapNum || String(x.chapter_num) === String(chapNum)));
+        if (cands.length === 1) q = cands[0];
+      }
+    }
+
+    let reason = '';
+    if (!q) reason = id ? 'প্রশ্ন পাওয়া যায়নি' : 'প্রশ্ন শনাক্ত করা যায়নি';
+    else if (!answer_bn && !answer_en) reason = 'উত্তরে কিছু নেই';
+    else if (q.answer_bn && q.answer_bn.trim() && !T.overwrite) reason = 'আগে থেকেই উত্তর আছে';
+
+    return { index: i + 1, row: r, question: q || null, answer_bn, answer_en, reason };
+  });
+}
+
+/* ------------------------------------------------------------------ upload */
+
+async function uploadAnswers(rows, { onProgress } = {}) {
+  const usable = rows.filter(r => r.question && !r.reason && (r.answer_bn || r.answer_en));
+  const payload = usable.map(r => ({
+    id: r.question.id,
+    answer_bn: r.answer_bn || null,
+    answer_en: r.answer_en || null,
+  }));
+  /* rows the preview already rejected (unknown question / no answer text) */
+  const unmatched = rows.filter(r => !r.question || !(r.answer_bn || r.answer_en)).length;
+  if (!payload.length) return { updated: 0, skipped: 0, not_found: 0, unmatched, chunks: 0 };
+
+  const CHUNK = 100;
+  const total = { updated: 0, skipped: 0, not_found: 0, unmatched, chunks: 0 };
+  for (let i = 0; i < payload.length; i += CHUNK) {
+    const slice = payload.slice(i, i + CHUNK);
+    const { data, error } = await AUTH.client.rpc('bulk_answers', { p_rows: slice, p_overwrite: !!T.overwrite });
+    if (error) throw error;
+    const res = Array.isArray(data) ? data[0] : data;
+    total.updated += Number(res?.updated || 0);
+    total.skipped += Number(res?.skipped || 0);
+    total.not_found += Number(res?.not_found || 0);
+    total.chunks++;
+    if (onProgress) onProgress(Math.min(payload.length, i + CHUNK), payload.length);
+  }
+  await DB.refreshBank();
+  return total;
+}
+
+/* ------------------------------------------------------------------ UI */
+
+T.overwrite = false;
+
+function renderAnswerUpload() {
+  if (!staffGate(false)) return;
+  $('#view').innerHTML = `
+    <div class="view-head"><div><h1>${ic('file-import')} উত্তর আপলোড</h1>
+      <p class="muted" style="margin:0">CSV বা JSON ফাইল দিয়ে একসাথে অনেক প্রশ্নের উত্তর দিন</p></div>
+      <div class="row"><button class="btn" onclick="go('questions')">${ic('list-check')} প্রশ্ন তালিকা</button>
+        <button class="btn" id="au-template">${ic('download')} টেমপ্লেট</button></div></div>
+
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <div class="card">
+        <h3>${ic('upload')} ফাইল বাছাই</h3>
+        <label class="dropzone" id="au-drop">
+          <span class="big">${ic('file-import')}</span>
+          <b>CSV বা JSON ফাইল এখানে ছাড়ুন</b>
+          <span class="small muted">অথবা ক্লিক করে বাছাই করুন · সর্বোচ্চ ২ MB</span>
+          <input type="file" id="au-file" accept=".csv,.json,.txt,text/csv,application/json" class="hidden">
+        </label>
+        <label class="f">অথবা সরাসরি পেস্ট করুন</label>
+        <textarea class="input" id="au-text" rows="6" placeholder="id,answer&#10;t1-q-1,ইলেকট্রিসিটি হলো…"></textarea>
+        <div class="row-end mt"><button class="btn primary" id="au-parse">${ic('eye')} যাচাই করুন</button></div>
+      </div>
+
+      <div class="card">
+        <h3>${ic('circle-info')} ফরম্যাট</h3>
+        <p class="small muted">প্রথম লাইনটি হেডার। কলামের নাম যা খুশি হতে পারে — নিচের যেকোনো একটি ব্যবহার করুন:</p>
+        <table class="table small">
+          <thead><tr><th>কলাম</th><th>বিকল্প নাম</th></tr></thead>
+          <tbody>
+            <tr><td><b>id</b></td><td class="muted">question_id, qid</td></tr>
+            <tr><td><b>answer_bn</b></td><td class="muted">answer, উত্তর</td></tr>
+            <tr><td><b>answer_en</b></td><td class="muted">english_answer</td></tr>
+            <tr><td><b>q_no</b> + <b>subject_id</b></td><td class="muted">id না থাকলে এটি দিয়ে মেলানো হয়</td></tr>
+            <tr><td><b>question_bn</b></td><td class="muted">id না থাকলে প্রশ্নের লেখা দিয়ে মেলানো হয়</td></tr>
+          </tbody>
+        </table>
+        <p class="small muted">JSON: <code>[]</code> অ্যারে, <code>{"answers":[…]}</code> অথবা <code>{"t1-q-1":"উত্তর"}</code>।</p>
+        <label class="row" style="gap:.5rem;margin-top:.6rem">
+          <input type="checkbox" id="au-overwrite"> <span class="small">আগের উত্তর থাকলেও ওভাররাইট করুন</span>
+        </label>
+      </div>
+    </div>
+
+    <div id="au-preview" class="mt"></div>`;
+
+  $('#au-template').onclick = downloadAnswerTemplate;
+  $('#au-overwrite').checked = T.overwrite;
+  $('#au-overwrite').onchange = e => { T.overwrite = e.target.checked; };
+
+  const fileInput = $('#au-file');
+  $('#au-drop').onclick = () => fileInput.click();
+  fileInput.onchange = async () => {
+    const f = fileInput.files[0];
+    if (f) await handleAnswerFile(f);
+  };
+  ['dragover', 'dragenter'].forEach(ev => $('#au-drop').addEventListener(ev, e => {
+    e.preventDefault(); $('#au-drop').classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach(ev => $('#au-drop').addEventListener(ev, e => {
+    e.preventDefault(); $('#au-drop').classList.remove('over');
+  }));
+  $('#au-drop').addEventListener('drop', async e => {
+    const f = e.dataTransfer.files[0];
+    if (f) await handleAnswerFile(f);
+  });
+  $('#au-parse').onclick = () => {
+    const text = $('#au-text').value.trim();
+    if (!text) return toast('ফাইল বাছাই করুন বা টেক্সট পেস্ট করুন', 'err');
+    parseAndPreview(text, /^\s*[[{]/.test(text) ? 'json' : 'csv');
+  };
+}
+
+async function handleAnswerFile(file) {
+  if (file.size > 2 * 1024 * 1024) return toast('ফাইল ২ MB-এর বেশি', 'err');
+  const text = await file.text();
+  const kind = /\.json$/i.test(file.name) ? 'json' : 'csv';
+  parseAndPreview(text, kind);
+}
+
+function parseAndPreview(text, kind) {
+  let rows = [];
+  const done = LOADER.start('ফাইল পড়া হচ্ছে…');
+  try {
+    if (kind === 'json') rows = parseAnswersJSON(text);
+    else {
+      const csv = parseCSV(text);
+      if (!csv.rows.length) throw new Error('CSV-তে কোনো ডেটা সারি নেই');
+      rows = csv.rows;
+    }
+  } catch (e) {
+    done();
+    return toast('পড়া যায়নি: ' + (e.message || e), 'err');
+  }
+  done();
+
+  const matched = matchAnswerRows(rows);
+  paintAnswerPreview(matched);
+}
+
+function paintAnswerPreview(matched) {
+  const okCount = matched.filter(r => r.question && !r.reason).length;
+  const badCount = matched.length - okCount;
+  const box = $('#au-preview');
+  box.innerHTML = `<div class="card">
+    <div class="spread">
+      <h3 style="margin:0">${ic('list-check')} যাচাইয়ের ফলাফল</h3>
+      <div class="row">
+        <span class="badge green">${num(okCount)} প্রস্তুত</span>
+        ${badCount ? `<span class="badge gold">${num(badCount)} বাদ যাবে</span>` : ''}
+      </div>
+    </div>
+    <div class="table-wrap mt">
+      <table class="table">
+        <thead><tr><th>#</th><th>প্রশ্ন</th><th>উত্তর</th><th>অবস্থা</th></tr></thead>
+        <tbody>${matched.slice(0, 200).map(r => `
+          <tr class="${r.question && !r.reason ? '' : 'muted'}">
+            <td>${num(r.index)}</td>
+            <td>${r.question ? esc(r.question.question_bn.slice(0, 70)) : `<span class="tiny">${esc(pickCol(r.row, COL.id) || '—')}</span>`}</td>
+            <td>${esc((r.answer_bn || r.answer_en || '').slice(0, 60))}${(r.answer_bn || '').length > 60 ? '…' : ''}</td>
+            <td>${r.reason ? `<span class="badge gold">${esc(r.reason)}</span>` : '<span class="badge green">প্রস্তুত</span>'}</td>
+          </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    ${matched.length > 200 ? `<p class="tiny muted">প্রথম ২০০টি দেখানো হচ্ছে (মোট ${num(matched.length)})।</p>` : ''}
+    <div class="row-end mt">
+      <button class="btn ghost" id="au-cancel">বাতিল</button>
+      <button class="btn primary" id="au-upload" ${okCount ? '' : 'disabled'}>
+        ${ic('cloud-arrow-up')} ${num(okCount)}টি উত্তর আপলোড করুন
+      </button>
+    </div>
+  </div>`;
+  $('#au-cancel').onclick = () => { box.innerHTML = ''; };
+  const btn = $('#au-upload');
+  if (okCount) btn.onclick = () => doUploadAnswers(matched, btn);
+}
+
+async function doUploadAnswers(matched, btn) {
+  const usable = matched.filter(r => r.question && !r.reason).length;
+  btn.disabled = true;
+  const done = LOADER.start(`${toBn(usable)}টি উত্তর আপলোড হচ্ছে…`);
+  let total = 0;
+  try {
+    const res = await uploadAnswers(matched, {
+      onProgress: (n, all) => { total = all; },
+    });
+    done();
+    const parts = [
+      res.updated ? `${toBn(res.updated)}টি সংরক্ষিত` : '',
+      res.skipped ? `${toBn(res.skipped)}টি আগের উত্তর থাকায় বাদ` : '',
+      res.not_found ? `${toBn(res.not_found)}টি প্রশ্ন পাওয়া যায়নি` : '',
+      res.unmatched ? `${toBn(res.unmatched)}টি সারি বাদ গেছে` : '',
+    ].filter(Boolean).join(' · ') || 'কিছু আপডেট হয়নি';
+    if (res.updated) { toast(parts, 'ok'); go('questions'); }
+    else toast(parts, 'err');
+  } catch (e) {
+    done();
+    console.error(e);
+    const msg = e.message || String(e);
+    toast(/permission|policy|not allowed/i.test(msg)
+      ? 'অনুমতি নেই — অ্যাডমিন অথবা শিক্ষক হিসেবে সাইন ইন করুন'
+      : 'আপলোড ব্যর্থ: ' + msg, 'err');
+    btn.disabled = false;
+  }
+}
+
+/* A ready-to-fill sheet with the current questions, so teachers just add
+   answers in the answer_bn column and upload it back. */
+function downloadAnswerTemplate() {
+  const rows = qs().slice(0, 727).map(q => ({
+    id: q.id,
+    subject: subj(q.subject_id)?.name_bn || q.subject_id,
+    chapter: q.chapter_title || '',
+    q_no: q.q_no,
+    question_bn: q.question_bn,
+    answer_bn: q.answer_bn || '',
+  }));
+  download('answers-template.csv', toCSV(rows, ['id', 'subject', 'chapter', 'q_no', 'question_bn', 'answer_bn']), 'text/csv;charset=utf-8');
+  toast('টেমপ্লেট ডাউনলোড হয়েছে — answer_bn কলাম পূরণ করে আপলোড করুন', 'ok');
+}
+
+function toCSV(rows, cols) {
+  const cell = v => {
+    const s = String(v ?? '');
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
+}

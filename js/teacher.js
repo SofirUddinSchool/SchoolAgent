@@ -134,6 +134,7 @@ function dashboardMarkup(c, perSubject, lessons, records) {
       <button class="btn sm" onclick="T.q.answers='missing';go('questions')">${ic('triangle-exclamation')} উত্তর বাকি (${num(c.total - c.answered)})</button>
       <button class="btn sm" onclick="T.q.status='needs_review';go('questions')">${ic('circle-exclamation')} পর্যালোচনা দরকার</button>
       <button class="btn sm" onclick="T.q.answers='all';go('questions')">${ic('book-open')} সব প্রশ্ন</button>
+      <button class="btn sm primary" onclick="go('answers')">${ic('file-import')} CSV/JSON থেকে উত্তর আপলোড</button>
     </div>
   </div>`;
 }

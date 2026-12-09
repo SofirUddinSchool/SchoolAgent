@@ -43,7 +43,7 @@ jobs:
           set -e
           for f in index.html css/style.css css/icons.css \
                    js/config.js js/utils.js js/icons.js js/auth.js js/loading.js \
-                   js/db.js js/app.js js/studio.js js/auth-ui.js js/teacher.js \
+                   js/db.js js/app.js js/studio.js js/auth-ui.js js/teacher.js js/answers.js \
                    data/questions.json manifest.json sw.js \
                    assets/fonts/Mekholi-Regular.woff2 assets/fonts/Mekholi-SemiBold.woff2 \
                    assets/fonts/fa-solid-900.woff2 assets/icon-192.png; do

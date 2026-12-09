@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#4f46e5" />
 <meta name="description" content="My School — Subject Question Intelligence. Find, create and build exam questions from your school subject question bank." />
 <title>My School · Subject Question Intelligence</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>" />
+<link rel="icon" href="assets/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icon-192.png" />
 <link rel="manifest" href="manifest.json" />
-<link rel="stylesheet" href="https://fonts.maateen.me/kalpurush/font.css" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="preload" href="assets/fonts/Mekholi-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/Mekholi-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="css/icons.css" />
 <link rel="stylesheet" href="css/style.css" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
@@ -19,22 +19,22 @@
 <div id="app">
   <aside class="side" id="sidebar">
     <div class="brand">
-      <div class="logo">🎓</div>
+      <div class="logo"><i class="fa-solid fa-graduation-cap"></i></div>
       <div><b>My School</b><span>Subject Question Intelligence</span></div>
     </div>
     <nav class="nav" id="nav">
-      <a href="#/home" data-route="home"><span class="ic">🏠</span> হোম <span class="cnt" id="cnt-home"></span></a>
-      <a href="#/bank" data-route="bank"><span class="ic">📚</span> প্রশ্নব্যাংক <span class="cnt" id="cnt-bank"></span></a>
-      <a href="#/practice" data-route="practice"><span class="ic">🧠</span> প্র্যাকটিস <span class="cnt" id="cnt-practice"></span></a>
-      <a href="#/builder" data-route="builder"><span class="ic">📝</span> প্রশ্নপত্র বিল্ডার <span class="cnt" id="cnt-builder"></span></a>
-      <a href="#/saved" data-route="saved"><span class="ic">⭐</span> সংরক্ষিত <span class="cnt" id="cnt-saved"></span></a>
-      <a href="#/insights" data-route="insights"><span class="ic">📊</span> ইনসাইটস</a>
-      <a href="#/create" data-route="create"><span class="ic">➕</span> প্রশ্ন তৈরি</a>
+      <a href="#/home" data-route="home"><span class="ic"><i class="fa-solid fa-house"></i></span> হোম <span class="cnt" id="cnt-home"></span></a>
+      <a href="#/bank" data-route="bank"><span class="ic"><i class="fa-solid fa-book-open"></i></span> প্রশ্নব্যাংক <span class="cnt" id="cnt-bank"></span></a>
+      <a href="#/practice" data-route="practice"><span class="ic"><i class="fa-solid fa-brain"></i></span> প্র্যাকটিস <span class="cnt" id="cnt-practice"></span></a>
+      <a href="#/builder" data-route="builder"><span class="ic"><i class="fa-solid fa-file-pen"></i></span> প্রশ্নপত্র বিল্ডার <span class="cnt" id="cnt-builder"></span></a>
+      <a href="#/saved" data-route="saved"><span class="ic"><i class="fa-solid fa-star"></i></span> সংরক্ষিত <span class="cnt" id="cnt-saved"></span></a>
+      <a href="#/insights" data-route="insights"><span class="ic"><i class="fa-solid fa-chart-simple"></i></span> ইনসাইটস</a>
+      <a href="#/create" data-route="create"><span class="ic"><i class="fa-solid fa-circle-plus"></i></span> প্রশ্ন তৈরি</a>
     </nav>
     <div class="foot">
       <div class="row">
         <span id="sync-badge" class="sync-badge off">…</span>
-        <button class="btn icon ghost" id="theme-btn" title="ডার্ক / লাইট মোড">🌙</button>
+        <button class="btn icon ghost" id="theme-btn" title="ডার্ক / লাইট মোড" aria-label="থিম"><i class="fa-solid fa-moon"></i></button>
         <button class="btn icon ghost" id="bn-btn" title="সংখ্যা: বাংলা / English">১২৩</button>
       </div>
       <p class="tiny muted" style="margin:.5rem 0 0">ডিভাইস আইডি: <span id="device-id" class="kbd"></span></p>
@@ -43,14 +43,14 @@
 
   <main>
     <header class="top">
-      <button class="btn icon" id="menu-btn" aria-label="মেনু">☰</button>
+      <button class="btn icon" id="menu-btn" aria-label="মেনু"><i class="fa-solid fa-bars"></i></button>
       <div class="search">
-        <span class="ic">🔍</span>
+        <span class="ic"><i class="fa-solid fa-magnifying-glass"></i></span>
         <input class="input" id="global-search" type="search" placeholder="প্রশ্ন খুঁজুন… (বাংলা / English)" autocomplete="off" />
       </div>
-      <button class="btn primary" id="quick-create">＋ প্রশ্ন তৈরি</button>
+      <button class="btn primary" id="quick-create"><i class="fa-solid fa-circle-plus"></i> প্রশ্ন তৈরি</button>
     </header>
-    <div id="view"><div class="empty"><span class="big">⏳</span>লোড হচ্ছে…</div></div>
+    <div id="view"><div class="empty"><span class="big"><i class="fa-solid fa-spinner fa-spin"></i></span>লোড হচ্ছে…</div></div>
   </main>
 </div>
 
@@ -60,6 +60,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/utils.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/db.js"></script>
 <script src="js/app.js"></script>
 <script src="js/studio.js"></script>

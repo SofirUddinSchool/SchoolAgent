@@ -94,7 +94,7 @@ const DB = (() => {
   function deriveSubjectsChapters(questions) {
     const sMap = new Map(), cMap = new Map();
     for (const q of questions) {
-      if (!sMap.has(q.subject_id)) sMap.set(q.subject_id, { id: q.subject_id, name_bn: q.subject_name || q.subject_id, name_en: '', color: '#4f46e5', icon: '📚', sort_order: sMap.size });
+      if (!sMap.has(q.subject_id)) sMap.set(q.subject_id, { id: q.subject_id, name_bn: q.subject_name || q.subject_id, name_en: '', color: '#4f46e5', icon: 'book-open', sort_order: sMap.size });
       if (q.chapter_id && !cMap.has(q.chapter_id)) cMap.set(q.chapter_id, { id: q.chapter_id, subject_id: q.subject_id, chapter_num: q.chapter_num, title_bn: q.chapter_title || q.chapter_id, sort_order: q.chapter_num || 0 });
     }
     return { subjects: [...sMap.values()], chapters: [...cMap.values()] };
@@ -160,7 +160,7 @@ const DB = (() => {
       const ch = await sb.from('chapters').upsert(d.chapters, { onConflict: 'id', ignoreDuplicates: true });
       if (ch.error) throw ch.error;
       const n = await autoSeed(store.questions);
-      toast(`Supabase-এ ${toBn(n)}টি প্রশ্ন সিঙ্ক হয়েছে ✓`, 'ok');
+      toast(`Supabase-এ ${toBn(n)}টি প্রশ্ন সিঙ্ক হয়েছে`, 'ok');
       return n;
     } catch (e) {
       console.error(e);
@@ -185,7 +185,7 @@ const DB = (() => {
       if (error) throw error;
       done += chunk.length;
     }
-    toast('প্রশ্নব্যাংক সিঙ্ক সম্পন্ন ✓', 'ok');
+    toast('প্রশ্নব্যাংক সিঙ্ক সম্পন্ন', 'ok');
     return done;
   }
 
@@ -260,10 +260,11 @@ const DB = (() => {
 
   function updateSyncBadge() {
     const el = $('#sync-badge'); if (!el) return;
-    if (!sb) { el.textContent = 'অফলাইন মোড'; el.className = 'sync-badge off'; return; }
-    if (!online()) { el.textContent = 'অফলাইন'; el.className = 'sync-badge off'; return; }
-    if (store.queue.length) { el.textContent = `সিঙ্ক বাকি (${store.queue.length})`; el.className = 'sync-badge pending'; }
-    else { el.textContent = 'সিঙ্কড ✓'; el.className = 'sync-badge ok'; }
+    const set = (html, cls) => { el.innerHTML = html; el.className = 'sync-badge ' + cls; };
+    if (!sb) return set(`${ic('circle-xmark')} অফলাইন মোড`, 'off');
+    if (!online()) return set(`${ic('wifi')} অফলাইন`, 'off');
+    if (store.queue.length) return set(`${ic('cloud-arrow-up')} সিঙ্ক বাকি (${store.queue.length})`, 'pending');
+    set(`${ic('circle-check')} সিঙ্কড`, 'ok');
   }
 
   window.addEventListener('online', () => { updateSyncBadge(); flushQueue(); });

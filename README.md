@@ -1,4 +1,4 @@
-# 🎓 My School — Subject Question Intelligence
+# My School — Subject Question Intelligence
 
 A simple, responsive question-bank app for **your school, your subjects**: find questions,
 create questions from your selected subject bank, practice with flashcards, build exam
@@ -11,19 +11,19 @@ papers, and get board-question intelligence — all backed by **Supabase**.
 
 | Area | What you can do |
 |---|---|
-| 🏠 **Home** | Greeting, live stats, subject cards with mastery %, board-frequency chart, quick actions |
-| 📚 **Question Bank** | Bangla + English search with highlighting, subject/chapter/type/importance/year filters, 7 sort modes, board-only / extra / starred filters |
-| 🔍 **Question detail** | Full board history, “অথবা” alternatives, importance stars, answer & notes editor, similar questions |
-| 🧠 **Practice** | Flashcard sessions (mixed / board / top / weak / per-subject), Again–Good–Easy grading, mastery %, streaks |
-| 📝 **Exam Paper Builder** | Pick from pool or auto-generate by type counts, reorder, per-question marks, school/exam header, print/PDF, save & reload papers |
-| ⭐ **Saved** | Bookmark suggestion list, print it, export JSON |
-| 📊 **Insights** | Year-wise board trend, chapter coverage, importance split, popular topics, “revise this” recommendations |
-| ➕ **Create** | Add questions (with alternatives, board years, tags), paste/file import, JSON/CSV export, add subjects & chapters |
-| ⚙️ **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), device-based sync — no login needed |
+| **Home** | Greeting, live stats, subject cards with mastery %, board-frequency chart, quick actions |
+| **Question Bank** | Bangla + English search with highlighting, subject/chapter/type/importance/year filters, 7 sort modes, board-only / extra / starred filters |
+| **Question detail** | Full board history, “অথবা” alternatives, importance stars, answer & notes editor, similar questions |
+| **Practice** | Flashcard sessions (mixed / board / top / weak / per-subject), Again–Good–Easy grading, mastery %, streaks |
+| **Exam Paper Builder** | Pick from pool or auto-generate by type counts, reorder, per-question marks, school/exam header, print/PDF, save & reload papers |
+| **Saved** | Bookmark suggestion list, print it, export JSON |
+| **Insights** | Year-wise board trend, chapter coverage, importance split, popular topics, “revise this” recommendations |
+| **Create** | Add questions (with alternatives, board years, tags), paste/file import, JSON/CSV export, add subjects & chapters |
+| **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), device-based sync — no login needed |
 
 ## 🚀 Run it
 
-No build step. Any static server works:
+Vanilla JS, no framework, no build step. Any static server works:
 
 ```bash
 # from this folder
@@ -49,7 +49,7 @@ Or deploy to GitHub Pages / Netlify / Vercel as-is (it's a static site).
 1. App loads the bundled bank (`data/questions.json`) instantly — works fully offline.
 2. If Supabase is reachable, it loads the canonical bank + your bookmarks/papers/practice.
 3. On first run with an empty `questions` table, the bundled bank is uploaded automatically.
-   You can re-run this any time from **প্রশ্ন তৈরি → ☁️ ক্লাউড সিঙ্ক → এখনই সিঙ্ক করুন**. The
+   You can re-run this any time from **প্রশ্ন তৈরি → ক্লাউড সিঙ্ক → এখনই সিঙ্ক করুন**. The
    upload is an `ignoreDuplicates` upsert, so repeated runs never duplicate or overwrite rows.
 4. Every write (bookmark, paper, practice grade, new question) is saved locally first,
    then synced; failures queue and replay when you're back online. Sync status shows in the sidebar.
@@ -66,26 +66,63 @@ create policy "own rows" on public.bookmarks
 
 and add a `user_id uuid references auth.users` column to the user tables.
 
+## 🎨 Type & icons
+
+- **Mekholi** (`SIL OFL 1.1`) is the only UI typeface, self-hosted from
+  [sisir-sinha/Mekholi-Fonts](https://github.com/sisir-sinha/Mekholi-Fonts).
+  It is Bangla-first with Latin, digits and punctuation built in, so the
+  interface needs no second font. Weights 400–800 ship in `assets/fonts/`
+  and are declared in `css/style.css`; there are no Google Fonts / CDN requests.
+- **Font Awesome 7 (Free)** draws every icon. Instead of the 90 KB stylesheet and
+  the full 119 KB font, the repo carries a generated subset — 50 glyphs, **5 KB**
+  (`assets/fonts/fa-solid-900.woff2`) plus `css/icons.css`. Rebuild it with:
+
+  ```bash
+  python3 scripts/build_fa_subset.py /path/to/Font-Awesome-7.3.1
+  ```
+
+  Add a new icon name to `ICONS` in that script (and to `js/icons.js`) before using it.
+
+> Why icons and not emoji: Mekholi covers 210 codepoints (Bangla, Latin, digits,
+> basic punctuation) — it has **no** `★`, arrows or emoji, so those would render
+> as tofu boxes. All meaning-bearing glyphs therefore come from the icon font.
+
 ## 📁 Project structure
 
 ```
-index.html            app shell (sidebar + views + modal + print sheet)
-css/style.css         design system (responsive, dark mode, print styles)
-js/config.js          Supabase URL + publishable anon key
-js/utils.js           helpers (Bangla numerals, search, toast, copy…)
-js/db.js              data layer: Supabase + offline mirror + sync queue + auto-seed
-js/app.js             router, Home, Bank, question detail
-js/studio.js          Practice, Builder, Saved, Insights, Create
-data/questions.json   bundled bank (727 questions, offline copy)
-supabase/schema.sql   database schema (run in SQL Editor)
-supabase/seed.sql     full bank seed (auto-generated)
-scripts/gen_seed.py   regenerate seed.sql from data/questions.json
-manifest.json, sw.js  PWA install + offline support
-assets/               app icons
+index.html               app shell (sidebar + views + modal + print sheet)
+css/style.css            design system, @font-face, responsive, dark mode, print
+css/icons.css            generated Font Awesome subset (50 icons)
+js/config.js             Supabase URL + publishable anon key
+js/utils.js              helpers (Bangla numerals, search, toast, copy…)
+js/icons.js              ic() helper + emoji→icon migration for stored data
+js/db.js                 data layer: Supabase + offline mirror + sync queue + auto-seed
+js/app.js                router, Home, Bank, question detail
+js/studio.js             Practice, Builder, Saved, Insights, Create
+data/questions.json      bundled bank (727 questions, offline copy)
+assets/fonts/            Mekholi weights + subset icon font
+assets/                  app icons
+supabase/schema.sql      database schema (run in SQL Editor)
+supabase/seed.sql        full bank seed (auto-generated)
+scripts/gen_seed.py      regenerate seed.sql from data/questions.json
+scripts/build_fa_subset.py  regenerate css/icons.css + icon font
+manifest.json, sw.js     PWA install + offline support
+_config.yml, .nojekyll   GitHub Pages config (publishes js/, css/, data/)
 ```
+
+## 🌐 Deploy (GitHub Pages)
+
+`.github/workflows/jekyll-gh-pages.yml` builds and deploys on every push to `main`.
+Because the site is static with no front matter, `_config.yml` explicitly `include`s
+`js/`, `css/`, `data/`, `assets/`, `manifest.json` and `sw.js` — otherwise Jekyll drops
+them and the deployed page 404s on its own scripts. A `.nojekyll` file is committed too,
+and the workflow's *Verify build contains app assets* step fails the deploy if anything
+is missing.
 
 ## 🔗 Credits
 
-Question bank: [sisir-sinha/Vocational-Intelligence](https://github.com/sisir-sinha/Vocational-Intelligence)
-(BTEB IoT Basics board questions). Fonts: Kalpurush (Bangla) + Plus Jakarta Sans.
-Backend: Supabase. No framework, no build step — vanilla JS.
+- Question bank: [sisir-sinha/Vocational-Intelligence](https://github.com/sisir-sinha/Vocational-Intelligence)
+  (BTEB IoT Basics board questions).
+- Typeface: [Mekholi](https://github.com/sisir-sinha/Mekholi-Fonts) — SIL OFL 1.1.
+- Icons: [Font Awesome 7 Free](https://fontawesome.com) — icons CC BY 4.0, fonts SIL OFL 1.1.
+- Backend: Supabase. Vanilla JS, no framework, no build step.

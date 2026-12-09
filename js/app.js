@@ -79,7 +79,7 @@ function resetFilters() {
 }
 
 /* ------------------------------------------------------------- question card */
-function tierStars(t) { const s = TIER[t]?.stars || 1; return '★'.repeat(s) + '☆'.repeat(3 - s); }
+function tierStars(t) { const s = TIER[t]?.stars || 1; return `<i class="fa-solid fa-star"></i>`.repeat(s) + `<i class="fa-solid fa-star hollow"></i>`.repeat(3 - s); }
 function qCard(q, i) {
   const bm = DB.isBookmarked(q.id);
   const inPaper = S.paper.items.some(it => it.qid === q.id);
@@ -91,7 +91,7 @@ function qCard(q, i) {
     <div class="q-head">
       <div class="q-no">${num(q.q_no ?? i + 1)}</div>
       <div class="q-text" data-act="open">${highlight(q.question_bn, S.query)}${q.question_en ? `<div class="small muted">${highlight(q.question_en, S.query)}</div>` : ''}</div>
-      <button class="icon-btn ${bm ? 'on' : ''}" data-act="star" title="সংরক্ষণ">${bm ? '★' : '☆'}</button>
+      <button class="icon-btn ${bm ? 'on' : ''}" data-act="star" title="সংরক্ষণ" aria-label="সংরক্ষণ"><i class="fa-solid fa-star${bm ? '' : ' hollow'}"></i></button>
     </div>
     <div class="q-meta">
       <span class="badge gray">${esc(TYPE[q.base_type]?.label || q.base_type)}</span>
@@ -101,15 +101,15 @@ function qCard(q, i) {
       ${(q.board_years || []).length ? `<span class="badge green">বোর্ড: ${q.board_years.map(num).join(', ')}</span>` : ''}
       ${q.is_extra ? '<span class="badge gray">অতিরিক্ত</span>' : ''}
       ${q.source === 'custom' ? '<span class="badge">আমার প্রশ্ন</span>' : ''}
-      ${m.count ? `<span class="badge ${m.level === 2 ? 'green' : m.level === 0 ? 'gold' : ''}">${m.level === 2 ? '✓ শেখা' : m.level === 0 ? '↻ আবার দরকার' : '◐ চলমান'}</span>` : ''}
+      ${m.count ? `<span class="badge ${m.level === 2 ? 'green' : m.level === 0 ? 'gold' : ''}">${m.level === 2 ? `${GLYPH.check} শেখা` : m.level === 0 ? `${GLYPH.again} আবার দরকার` : `${GLYPH.good} চলমান`}</span>` : ''}
       ${(q.topic_tags || []).map(t => `<span class="badge gray">#${esc(t)}</span>`).join('')}
     </div>
     ${alts ? `<div class="alt-box">${alts}</div>` : ''}
     <div class="q-actions">
       <button class="btn sm ghost" data-act="open">বিস্তারিত</button>
-      <button class="btn sm ghost" data-act="copy">📋 কপি</button>
-      <button class="btn sm ${inPaper ? 'primary' : ''}" data-act="paper">${inPaper ? '✓ পেপারে আছে' : '＋ পেপারে যোগ'}</button>
-      <button class="btn sm ghost" data-act="practice">🧠 প্র্যাকটিস</button>
+      <button class="btn sm ghost" data-act="copy">${ic('copy')} কপি</button>
+      <button class="btn sm ${inPaper ? 'primary' : ''}" data-act="paper">${inPaper ? `${GLYPH.check} পেপারে আছে` : `${GLYPH.plus} পেপারে যোগ`}</button>
+      <button class="btn sm ghost" data-act="practice">${ic('brain')} প্র্যাকটিস</button>
     </div>
   </article>`;
 }
@@ -139,7 +139,7 @@ function toggleInPaper(qid) {
   else {
     const q = qById(qid);
     S.paper.items.push({ qid, marks: TYPE[q?.base_type]?.marks || 1 });
-    toast('পেপারে যোগ হয়েছে ✓');
+    toast('পেপারে যোগ হয়েছে');
   }
   savePaperState(); refreshCounts(); render();
 }
@@ -152,7 +152,7 @@ function openQuestion(id) {
   const inPaper = S.paper.items.some(it => it.qid === id);
   $('#modal-root').innerHTML = `<div class="overlay" data-close><div class="dialog wide">
     <div class="spread"><h3 style="margin:0">${esc(q.subject_name || '')} · ${esc(q.chapter_title || '')}</h3>
-      <button class="icon-btn" data-x>✕</button></div>
+      <button class="icon-btn" data-x aria-label="বন্ধ">${GLYPH.cross}</button></div>
     <p style="font-size:1.15rem;font-weight:700;margin:.8rem 0">${highlight(q.question_bn, S.query)}</p>
     ${q.question_en ? `<p class="muted">${esc(q.question_en)}</p>` : ''}
     <div class="row">
@@ -161,18 +161,18 @@ function openQuestion(id) {
       <span class="badge">গুরুত্ব স্কোর: ${num(q.importance_score)}</span>
       ${(q.board_years || []).length ? `<span class="badge green">বোর্ডে এসেছে ${num(q.board_count)} বার: ${q.board_years.map(num).join(', ')}</span>` : '<span class="badge gray">বোর্ডে এখনো আসেনি</span>'}
       ${q.is_extra ? '<span class="badge gray">অতিরিক্ত প্রশ্ন</span>' : ''}
-      ${m.count ? `<span class="badge">${m.level === 2 ? '✓ শেখা' : m.level === 0 ? '↻ আবার দরকার' : '◐ চলমান'} (${num(m.count)} বার প্র্যাকটিস)</span>` : ''}
+      ${m.count ? `<span class="badge">${m.level === 2 ? `${GLYPH.check} শেখা` : m.level === 0 ? `${GLYPH.again} আবার দরকার` : `${GLYPH.good} চলমান`} (${num(m.count)} বার প্র্যাকটিস)</span>` : ''}
     </div>
     ${(q.alternatives || []).length ? `<h3>অথবা (বিকল্প)</h3><div class="alt-box">${q.alternatives.map(a => `<div class="alt"><span class="badge gold">অথবা</span> ${esc(a.text)} ${(a.years || []).length ? `<span class="tiny muted">(${a.years.map(num).join(', ')})</span>` : ''}</div>`).join('')}</div>` : ''}
     <label class="f">উত্তর / নোট</label>
     <textarea class="input" id="d-answer" placeholder="এখানে উত্তর বা নোট লিখুন…">${esc(q.answer_bn || '')}</textarea>
-    <div class="row-end mt"><button class="btn sm" id="d-save-answer">💾 উত্তর সংরক্ষণ</button></div>
+    <div class="row-end mt"><button class="btn sm" id="d-save-answer">${ic('floppy-disk')} উত্তর সংরক্ষণ</button></div>
     <div class="row mt">
-      <button class="btn sm ${DB.isBookmarked(id) ? 'primary' : ''}" id="d-star">${DB.isBookmarked(id) ? '★ সংরক্ষিত' : '☆ সংরক্ষণ'}</button>
-      <button class="btn sm" id="d-paper">${inPaper ? '✓ পেপারে আছে' : '＋ পেপারে যোগ'}</button>
-      <button class="btn sm ghost" id="d-copy">📋 কপি</button>
-      <button class="btn sm ghost" id="d-practice">🧠 প্র্যাকটিস</button>
-      ${q.source === 'custom' ? '<button class="btn sm danger" id="d-del">🗑 মুছুন</button>' : ''}
+      <button class="btn sm ${DB.isBookmarked(id) ? 'primary' : ''}" id="d-star">${DB.isBookmarked(id) ? `${ic('star')} সংরক্ষিত` : `${ic('star')} সংরক্ষণ`}</button>
+      <button class="btn sm" id="d-paper">${inPaper ? `${GLYPH.check} পেপারে আছে` : `${GLYPH.plus} পেপারে যোগ`}</button>
+      <button class="btn sm ghost" id="d-copy">${ic('copy')} কপি</button>
+      <button class="btn sm ghost" id="d-practice">${ic('brain')} প্র্যাকটিস</button>
+      ${q.source === 'custom' ? `<button class="btn sm danger" id="d-del">${ic('trash')} মুছুন</button>` : ''}
     </div>
     ${similar.length ? `<h3 class="mt">একই অধ্যায়ের আরও প্রশ্ন</h3>${similar.map(s => `<div class="row spread" style="padding:.35rem 0;border-bottom:1px solid var(--line)"><span>${esc(s.question_bn)}</span><button class="btn sm ghost" data-sim="${esc(s.id)}">দেখুন</button></div>`).join('')}` : ''}
   </div></div>`;
@@ -182,7 +182,7 @@ function openQuestion(id) {
   root.querySelector('[data-close]').onclick = e => { if (e.target === e.currentTarget) close(); };
   root.querySelector('#d-save-answer').onclick = async () => {
     q.answer_bn = root.querySelector('#d-answer').value.trim();
-    await DB.upsertQuestion(q); toast('উত্তর সংরক্ষিত ✓'); render();
+    await DB.upsertQuestion(q); toast('উত্তর সংরক্ষিত'); render();
   };
   root.querySelector('#d-star').onclick = async () => { await DB.toggleBookmark(id); refreshCounts(); openQuestion(id); render(); };
   root.querySelector('#d-paper').onclick = () => { toggleInPaper(id); openQuestion(id); };
@@ -235,15 +235,15 @@ function renderHome() {
   const greet = hour < 12 ? 'সুপ্রভাত' : hour < 18 ? 'শুভ দুপুর' : 'শুভ সন্ধ্যা';
 
   $('#view').innerHTML = `
-  <div class="view-head"><div><h1>${greet} 👋</h1><p class="muted" style="margin:0">আজ ${num(DB.store.practice.length)}টি প্রশ্ন প্র্যাকটিস করেছেন · স্ট্রিক ${num(streakDays())} দিন</p></div>
-    <div class="row"><button class="btn" onclick="location.hash='#/insights'">📊 ইনসাইটস</button><button class="btn primary" onclick="location.hash='#/bank'">📚 ব্যাংক খুলুন</button></div></div>
+  <div class="view-head"><div><h1>${greet} <i class="fa-solid fa-hand-sparkles" style="color:var(--gold)"></i></h1><p class="muted" style="margin:0">আজ ${num(DB.store.practice.length)}টি প্রশ্ন প্র্যাকটিস করেছেন · স্ট্রিক ${num(streakDays())} দিন</p></div>
+    <div class="row"><button class="btn" onclick="location.hash='#/insights'">${ic('chart-simple')} ইনসাইটস</button><button class="btn primary" onclick="location.hash='#/bank'">${ic('book-open')} ব্যাংক খুলুন</button></div></div>
 
   <div class="grid stat-grid">
-    <div class="card stat"><span class="ic">📚</span><div class="num">${num(all.length)}</div><div class="lbl">মোট প্রশ্ন</div></div>
-    <div class="card stat"><span class="ic">🎯</span><div class="num">${num(board.length)}</div><div class="lbl">বোর্ড প্রশ্ন</div></div>
-    <div class="card stat"><span class="ic">⭐</span><div class="num">${num(all.filter(q => q.importance_tier === 'top').length)}</div><div class="lbl">অতি গুরুত্বপূর্ণ</div></div>
-    <div class="card stat"><span class="ic">🧠</span><div class="num">${num(masteryAll)}%</div><div class="lbl">মাস্টারি</div></div>
-    <div class="card stat"><span class="ic">🔥</span><div class="num">${num(streakDays())}</div><div class="lbl">দিনের স্ট্রিক</div></div>
+    <div class="card stat"><span class="ic">${ic('book-open')}</span><div class="num">${num(all.length)}</div><div class="lbl">মোট প্রশ্ন</div></div>
+    <div class="card stat"><span class="ic">${ic('bullseye')}</span><div class="num">${num(board.length)}</div><div class="lbl">বোর্ড প্রশ্ন</div></div>
+    <div class="card stat"><span class="ic">${ic('star')}</span><div class="num">${num(all.filter(q => q.importance_tier === 'top').length)}</div><div class="lbl">অতি গুরুত্বপূর্ণ</div></div>
+    <div class="card stat"><span class="ic">${ic('brain')}</span><div class="num">${num(masteryAll)}%</div><div class="lbl">মাস্টারি</div></div>
+    <div class="card stat"><span class="ic">${ic('fire')}</span><div class="num">${num(streakDays())}</div><div class="lbl">দিনের স্ট্রিক</div></div>
   </div>
 
   <h2>আমার বিষয়সমূহ</h2>
@@ -252,27 +252,27 @@ function renderHome() {
       const list = all.filter(q => q.subject_id === s.id);
       const m = subjectMastery(s.id);
       return `<div class="card subj-card" style="--sc:${esc(s.color || '#4f46e5')}" onclick="pickSubject('${esc(s.id)}')">
-        <div class="row spread"><span class="big">${esc(s.icon || '📚')}</span><span class="badge">${num(list.length)} প্রশ্ন</span></div>
+        <div class="row spread"><span class="big">${subjectIcon(s)}</span><span class="badge">${num(list.length)} প্রশ্ন</span></div>
         <h3>${esc(s.name_bn)}</h3><p class="muted small" style="margin:.2rem 0">${esc(s.name_en || '')} · ${num(list.filter(q => q.board_count > 0).length)}টি বোর্ড প্রশ্ন</p>
         <div class="progress"><i style="width:${m}%"></i></div><p class="tiny muted" style="margin:.3rem 0 0">মাস্টারি ${num(m)}%</p></div>`;
     }).join('')}
   </div>
 
   <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-    <div class="card"><h3>📈 সালভিত্তিক বোর্ড প্রশ্ন</h3><div class="bars">
+    <div class="card"><h3>${ic('chart-line')} সালভিত্তিক বোর্ড প্রশ্ন</h3><div class="bars">
       ${yearRows.map(([y, c]) => `<div class="bar-row"><span>${num(y)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(c / maxYear * 100)}%"></div></div><b>${num(c)}</b></div>`).join('') || '<p class="muted">তথ্য নেই</p>'}
     </div></div>
-    <div class="card"><h3>⚡ দ্রুত অ্যাকশন</h3><div class="grid" style="grid-template-columns:1fr 1fr">
-      <button class="btn" onclick="quickPractice('board')">🎯 বোর্ড রিভিশন</button>
-      <button class="btn" onclick="quickPractice('weak')">↻ দুর্বল প্রশ্ন</button>
-      <button class="btn" onclick="location.hash='#/builder'">📝 প্রশ্নপত্র তৈরি</button>
-      <button class="btn" onclick="location.hash='#/create'">➕ নতুন প্রশ্ন</button>
-      <button class="btn" onclick="location.hash='#/saved'">⭐ সাজেশন তালিকা</button>
-      <button class="btn" onclick="location.hash='#/insights'">📊 বিশ্লেষণ</button>
+    <div class="card"><h3>${ic('bolt')} দ্রুত অ্যাকশন</h3><div class="grid" style="grid-template-columns:1fr 1fr">
+      <button class="btn" onclick="quickPractice('board')">${ic('bullseye')} বোর্ড রিভিশন</button>
+      <button class="btn" onclick="quickPractice('weak')">${ic('arrow-rotate-left')} দুর্বল প্রশ্ন</button>
+      <button class="btn" onclick="location.hash='#/builder'">${ic('file-pen')} প্রশ্নপত্র তৈরি</button>
+      <button class="btn" onclick="location.hash='#/create'">${ic('circle-plus')} নতুন প্রশ্ন</button>
+      <button class="btn" onclick="location.hash='#/saved'">${ic('star')} সাজেশন তালিকা</button>
+      <button class="btn" onclick="location.hash='#/insights'">${ic('chart-simple')} বিশ্লেষণ</button>
     </div></div>
   </div>
 
-  <h2>🔥 সবচেয়ে গুরুত্বপূর্ণ প্রশ্ন</h2>
+  <h2>${ic('fire')} সবচেয়ে গুরুত্বপূর্ণ প্রশ্ন</h2>
   <div class="grid" id="home-top">${top.map((q, i) => qCard(q, i)).join('')}</div>`;
   bindQCards($('#home-top'));
 }
@@ -285,8 +285,8 @@ function renderBank() {
   const list = filteredQuestions();
   const shownList = list.slice(0, S.shown);
   $('#view').innerHTML = `
-  <div class="view-head"><div><h1>📚 প্রশ্নব্যাংক</h1><p class="muted" style="margin:0">${num(list.length)}টি প্রশ্ন পাওয়া গেছে</p></div>
-    <button class="btn" id="reset-f">↺ ফিল্টার রিসেট</button></div>
+  <div class="view-head"><div><h1>${ic('book-open')} প্রশ্নব্যাংক</h1><p class="muted" style="margin:0">${num(list.length)}টি প্রশ্ন পাওয়া গেছে</p></div>
+    <button class="btn" id="reset-f">${ic('arrow-rotate-left')} ফিল্টার রিসেট</button></div>
 
   <div class="card mb">
     <div class="filters">
@@ -301,10 +301,10 @@ function renderBank() {
       <select class="input" id="f-sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
     </div>
     <div class="filters">
-      <button class="chip ${S.boardOnly ? 'on' : ''}" data-t="boardOnly">🎯 শুধু বোর্ড</button>
-      <button class="chip ${S.extraOnly ? 'on' : ''}" data-t="extraOnly">＋ অতিরিক্ত</button>
-      <button class="chip ${S.starredOnly ? 'on' : ''}" data-t="starredOnly">⭐ সংরক্ষিত</button>
-      ${S.query ? `<span class="badge">🔍 “${esc(S.query)}” <a href="#" id="clear-q">✕</a></span>` : ''}
+      <button class="chip ${S.boardOnly ? 'on' : ''}" data-t="boardOnly">${ic('bullseye')} শুধু বোর্ড</button>
+      <button class="chip ${S.extraOnly ? 'on' : ''}" data-t="extraOnly">${ic('circle-plus')} অতিরিক্ত</button>
+      <button class="chip ${S.starredOnly ? 'on' : ''}" data-t="starredOnly">${ic('star')} সংরক্ষিত</button>
+      ${S.query ? `<span class="badge">${ic('magnifying-glass')} “${esc(S.query)}” <a href="#" id="clear-q" aria-label="মুছুন">${ic('xmark')}</a></span>` : ''}
     </div>
     <div class="chapter-row">
       <button class="chip ${S.chapterId === 'all' ? 'on' : ''}" data-ch="all">সব অধ্যায়</button>
@@ -329,7 +329,7 @@ function renderBank() {
   bindQCards($('#bank-list'));
 }
 function emptyState(title, sub) {
-  return `<div class="card empty"><span class="big">🔎</span><b>${esc(title)}</b><p class="muted" style="margin:.3rem 0 0">${esc(sub)}</p></div>`;
+  return `<div class="card empty"><span class="big">${ic('magnifying-glass')}</span><b>${esc(title)}</b><p class="muted" style="margin:.3rem 0 0">${esc(sub)}</p></div>`;
 }
 
 /* ------------------------------------------------------------- init */
@@ -337,11 +337,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#device-id').textContent = DB.deviceId.slice(0, 8);
   const theme = localStorage.getItem('ms_theme') || 'light';
   document.documentElement.dataset.theme = theme;
-  $('#theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('#theme-btn').innerHTML = ic(theme === 'dark' ? 'sun' : 'moon');
   $('#theme-btn').onclick = () => {
     const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = t; localStorage.setItem('ms_theme', t);
-    $('#theme-btn').textContent = t === 'dark' ? '☀️' : '🌙';
+    $('#theme-btn').innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
   };
   $('#bn-btn').textContent = S.bnNums ? '১২৩' : '123';
   $('#bn-btn').onclick = () => { S.bnNums = !S.bnNums; localStorage.setItem('ms_bn', S.bnNums ? '1' : '0'); $('#bn-btn').textContent = S.bnNums ? '১২৩' : '123'; render(); };

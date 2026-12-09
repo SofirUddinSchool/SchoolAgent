@@ -1,0 +1,31 @@
+# GitHub Pages (Jekyll) configuration for My School.
+#
+# The app is plain static HTML/CSS/JS with no front matter anywhere. Jekyll only
+# publishes files that carry front matter, so every runtime asset is listed in
+# `include:` below — without this, js/, css/, data/ and assets/ are dropped from
+# the Pages build and the site 404s on its own scripts.
+# A `.nojekyll` file is also committed, which makes Pages skip Jekyll entirely;
+# this config keeps the build correct even if that file is ever removed.
+
+include:
+  - .nojekyll
+  - _redirects
+  - css
+  - js
+  - data
+  - assets
+  - manifest.json
+  - sw.js
+
+keep_files: []
+
+plugins: []
+
+# Not part of the published site.
+exclude:
+  - scripts/
+  - supabase/
+  - node_modules/
+  - README.md
+  - Gemfile
+  - Gemfile.lock

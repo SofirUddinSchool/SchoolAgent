@@ -1,6 +1,6 @@
 /* My School — offline service worker
    Precaches the app shell; never caches API traffic (Supabase). */
-const CACHE = 'my-school-v2';
+const CACHE = 'my-school-v3';
 const SHELL = [
   './', './index.html', './css/style.css',
   './js/config.js', './js/utils.js', './js/db.js', './js/app.js', './js/studio.js',

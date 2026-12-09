@@ -35,6 +35,24 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      # Fail the deploy if the app's own assets didn't make it into the build.
+      # The site has no front matter, so this guards against Jekyll silently
+      # dropping js/, css/, data/ or assets/ (the page would 404 on its scripts).
+      - name: Verify build contains app assets
+        run: |
+          set -e
+          for f in index.html css/style.css css/icons.css \
+                   js/config.js js/utils.js js/icons.js js/db.js js/app.js js/studio.js \
+                   data/questions.json manifest.json sw.js \
+                   assets/fonts/Mekholi-Regular.woff2 assets/fonts/Mekholi-SemiBold.woff2 \
+                   assets/fonts/fa-solid-900.woff2 assets/icon-192.png; do
+            if [ ! -f "_site/$f" ]; then
+              echo "::error file=$f::missing from the Pages build — check the include list in _config.yml"
+              exit 1
+            fi
+          done
+          echo "All app assets present in _site"
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 

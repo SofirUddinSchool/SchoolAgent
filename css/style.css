@@ -313,3 +313,7 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 @media print{
   #topbar,#topbar-label{display:none!important}
 }
+
+/* backend error state on the sync badge */
+.sync-badge.err{background:#fee2e2;color:#991b1b}
+[data-theme="dark"] .sync-badge.err{background:#450a0a;color:#fca5a5}

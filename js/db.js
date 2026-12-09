@@ -34,6 +34,9 @@ const DB = (() => {
   };
 
   const online = () => navigator.onLine !== false;
+  /* last backend read error (e.g. 401 from a missing GRANT) — surfaced in the UI
+     instead of silently falling back to the bundled bank */
+  let remoteError = null;
   let syncing = false;
   async function flushQueue() {
     if (!sb || !online() || syncing || !store.queue.length) return;
@@ -114,11 +117,13 @@ const DB = (() => {
 
     /* 2) Supabase bank (source of truth when reachable) */
     let remote = [];
+    remoteError = null;
     if (sb) {
       try {
         const { data, error } = await sb.from('questions').select('*').eq('is_published', true).order('created_at', { ascending: true }).limit(3000);
-        if (!error && data && data.length) remote = data.map(normalizeBankRow);
-      } catch (e) { console.warn('Supabase bank load failed', e); }
+        if (error) remoteError = error;
+        else if (data && data.length) remote = data.map(normalizeBankRow);
+      } catch (e) { remoteError = e; console.warn('Supabase bank load failed', e); }
     }
 
     /* merge: remote wins, bundled fills gaps (e.g. before first auto-seed) */
@@ -142,8 +147,11 @@ const DB = (() => {
     });
     persist();
 
-    /* 3) first-run auto-seed: upload bundled bank so Supabase becomes canonical */
-    if (sb && cfg.autoSeedBank && bundled.length && remote.length === 0 && !ls.get('ms_seeded', false)) {
+    /* 3) first-run auto-seed. Only when the read actually SUCCEEDED and returned
+       nothing — a permission/401 error must never be mistaken for "empty bank",
+       which would fire a pointless (and equally rejected) insert. */
+    if (sb && cfg.autoSeedBank && bundled.length && remote.length === 0
+        && !remoteError && !ls.get('ms_seeded', false)) {
       autoSeed(bundled).catch(e => console.warn('Auto-seed failed', e));
     }
     return store.questions;
@@ -165,7 +173,10 @@ const DB = (() => {
       return n;
     } catch (e) {
       console.error(e);
-      toast('সিঙ্ক ব্যর্থ: ' + (e.message || e), 'err');
+      const msg = e.message || String(e);
+      toast(/permission denied|JWT|401|not authorized/i.test(msg)
+        ? 'অনুমতি নেই — শুধু অ্যাডমিন প্রশ্নব্যাংক সিঙ্ক করতে পারেন, অথবা ডেটাবেস GRANT/RLS ঠিক করুন'
+        : 'সিঙ্ক ব্যর্থ: ' + msg, 'err');
       return 0;
     }
   }
@@ -265,6 +276,13 @@ const DB = (() => {
     const set = (html, cls) => { el.innerHTML = html; el.className = 'sync-badge ' + cls; };
     if (!sb) return set(`${ic('circle-xmark')} অফলাইন মোড`, 'off');
     if (!online()) return set(`${ic('wifi')} অফলাইন`, 'off');
+    if (remoteError) {
+      const msg = remoteError.message || String(remoteError);
+      el.innerHTML = `${ic('triangle-exclamation')} সার্ভার ত্রুটি`;
+      el.className = 'sync-badge err';
+      el.title = 'Supabase: ' + msg;
+      return;
+    }
     if (store.queue.length) return set(`${ic('cloud-arrow-up')} সিঙ্ক বাকি (${store.queue.length})`, 'pending');
     set(`${ic('circle-check')} সিঙ্কড`, 'ok');
   }
@@ -278,5 +296,6 @@ const DB = (() => {
     upsertSubject, upsertChapter, seedBankNow,
     refreshBank: loadBank,          // re-pull from Supabase after admin edits
     saveLocal: persist,
+    get remoteError() { return remoteError; },
   };
 })();

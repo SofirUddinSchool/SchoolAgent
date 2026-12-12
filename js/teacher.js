@@ -218,6 +218,8 @@ async function loadQuestionPage() {
 
 function qmRow(r) {
   const hasAnswer = r.answer_bn && r.answer_bn.trim();
+  /* answers are HTML now: show a plain-text excerpt in the list */
+  const answerExcerpt = hasAnswer ? answerText(r.answer_bn) : '';
   return `<article class="card qm-row" data-id="${esc(r.id)}">
     <div class="row spread" style="align-items:flex-start">
       <div style="flex:1;min-width:0">
@@ -228,7 +230,7 @@ function qmRow(r) {
           ${r.source !== 'bank' ? '<span class="badge">নিজস্ব</span>' : ''}
         </div>
         <p style="margin:0;font-weight:600">${esc(r.question_bn)}</p>
-        ${hasAnswer ? `<p class="small muted" style="margin:.3rem 0 0"><b>উত্তর:</b> ${esc(r.answer_bn.slice(0, 180))}${r.answer_bn.length > 180 ? '…' : ''}</p>` : ''}
+        ${hasAnswer ? `<p class="small muted" style="margin:.3rem 0 0"><b>উত্তর:</b> ${esc(answerExcerpt.slice(0, 180))}${answerExcerpt.length > 180 ? '…' : ''}</p>` : ''}
       </div>
       <div class="row" style="flex:none">
         <button class="icon-btn" data-act="edit" title="সম্পাদনা">${ic('pen')}</button>

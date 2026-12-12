@@ -98,10 +98,37 @@ function answerTypeFilter(value) {
   return false;
 }
 
-/* Turn parsed rows into {row, question, answer_bn, answer_en, reason}.
-   When a type is supplied it narrows fallback matching and validates IDs;
-   it is never sent to the answer-only RPC as an editable question field. */
-function matchAnswerRows(rows) {
+/* ------------------------------------------------------------------ replace policy
+   What to do when the question already has an answer:
+     'empty'  — only fill gaps, never touch existing answers (default)
+     'all'    — replace every answer in the file
+     'pick'   — replace only the rows you tick in the preview
+   The policy lives in T.answers.mode, is chosen in the preview, and is applied
+   both when the preview is painted and when the upload runs — so what the table
+   says is exactly what gets written. */
+const OVERWRITE_MODES = {
+  empty: { label: 'শুধু খালি উত্তর পূরণ করুন', hint: 'যেসব প্রশ্নে আগে থেকেই উত্তর আছে সেগুলো বদলাবে না' },
+  all:   { label: 'সব উত্তর প্রতিস্থাপন করুন', hint: 'ফাইলের প্রতিটি উত্তর দিয়ে আগের উত্তরগুলো বদলে যাবে' },
+  pick:  { label: 'বেছে নেওয়া উত্তর প্রতিস্থাপন করুন', hint: 'টেবিলে যে সারিগুলো টিক দেবেন, শুধু সেগুলো বদলাবে' },
+};
+/* Row-level outcomes. 'exists' is the only one the replace policy can change. */
+const ROW_STATE = {
+  ready:       { label: 'প্রস্তুত', cls: 'green' },
+  replace:     { label: 'প্রতিস্থাপন হবে', cls: 'gold' },
+  exists:      { label: 'আগে থেকেই উত্তর আছে', cls: 'gray' },
+  not_found:   { label: 'প্রশ্ন পাওয়া যায়নি', cls: 'gold' },
+  unknown:     { label: 'প্রশ্ন শনাক্ত করা যায়নি', cls: 'gold' },
+  no_answer:   { label: 'উত্তরে কিছু নেই', cls: 'gold' },
+  type_bad:    { label: 'প্রশ্নের ধরন বোঝা যায়নি', cls: 'gold' },
+  type_mismatch: { label: 'প্রশ্নের ধরন মিলছে না', cls: 'gold' },
+  ambiguous:   { label: 'একাধিক প্রশ্ন মিলে গেছে — id দিন', cls: 'gold' },
+};
+
+/* Turn a parsed row into a match. `mode` decides what happens when the question
+   already has an answer. Returns
+   {index, row, question, answer_bn, answer_en, hasOld, old_answer, replace, state}
+   where `state` is a ROW_STATE key. */
+function matchAnswerRows(rows, mode = 'empty') {
   const questions = qs();
   const byId = new Map(questions.map(q => [String(q.id), q]));
   const textKey = value => String(value || '').trim();
@@ -113,13 +140,13 @@ function matchAnswerRows(rows) {
     const typeValue = pickCol(r, COL.question_type);
     const typeFilter = answerTypeFilter(typeValue);
     let q = null;
-    let reason = '';
+    let state = '';
 
-    if (typeValue && !typeFilter) reason = 'প্রশ্নের ধরন বোঝা যায়নি';
+    if (typeValue && !typeFilter) state = 'type_bad';
     else if (id) {
       q = byId.get(id) || null;
-      if (!q) reason = 'প্রশ্ন পাওয়া যায়নি';
-      else if (typeFilter && !typeFilter(q)) reason = 'প্রশ্নের ধরন মিলছে না';
+      if (!q) state = 'not_found';
+      else if (typeFilter && !typeFilter(q)) state = 'type_mismatch';
     } else {
       let candidates = typeFilter ? questions.filter(typeFilter) : questions.slice();
       const subj = pickCol(r, COL.subject_id);
@@ -137,26 +164,62 @@ function matchAnswerRows(rows) {
         candidates = exact.length ? exact : candidates.filter(x => textKey(x.question_bn).startsWith(qtext.slice(0, 40)));
       } else if (!(subj && no)) candidates = [];
       if (candidates.length === 1) q = candidates[0];
-      else if (candidates.length > 1) reason = 'একাধিক প্রশ্ন মিলে গেছে — id দিন';
+      else if (candidates.length > 1) state = 'ambiguous';
     }
 
-    if (!reason && !q) reason = 'প্রশ্ন শনাক্ত করা যায়নি';
-    else if (!reason && !answer_bn && !answer_en) reason = 'উত্তরে কিছু নেই';
-    else if (!reason && q.answer_bn && q.answer_bn.trim() && !T.overwrite) reason = 'আগে থেকেই উত্তর আছে';
-    return { index: i + 1, row: r, question: q || null, answer_bn, answer_en, reason };
+    if (!state && !q) state = 'unknown';
+    if (!state && !answer_bn && !answer_en) state = 'no_answer';
+
+    /* an existing answer is only a blocker when the policy says "keep it" */
+    const hasOld = !!(q && ((q.answer_bn || '').trim() || (q.answer_en || '').trim()));
+    let replace = false;
+    if (!state && hasOld) {
+      if (mode === 'all') { replace = true; state = 'replace'; }
+      else if (mode === 'pick') { replace = false; state = 'exists'; }
+      else state = 'exists';
+    }
+    if (!state) state = 'ready';
+
+    return {
+      index: i + 1, row: r, question: q || null, answer_bn, answer_en, state,
+      hasOld, replace,
+      old_answer: hasOld ? (q.answer_bn || q.answer_en || '') : '',
+      /* '' means "nothing in the way" — used by scripts/test-answer-type.cjs */
+      get reason() { return (this.state === 'ready' || this.state === 'replace') ? '' : (ROW_STATE[this.state]?.label || ''); },
+    };
   });
+}
+
+/* Apply a policy change to rows that are already matched (no re-parse needed). */
+function reapplyAnswerMode(matched, mode) {
+  matched.forEach(r => {
+    if (!r.question) return;
+    if (!r.hasOld) return;                 // gaps are always written
+    if (mode === 'all') { r.replace = true; r.state = 'replace'; }
+    else if (mode === 'pick') { r.state = r.replace ? 'replace' : 'exists'; }   // ticks decide
+    else { r.replace = false; r.state = 'exists'; }
+  });
+}
+
+/* Does this row get written under the current policy? */
+function answerRowWrites(r) {
+  if (!r.question || !(r.answer_bn || r.answer_en)) return false;
+  if (!r.hasOld) return true;
+  return T.answers.mode === 'all' || (T.answers.mode === 'pick' && !!r.replace);
 }
 
 /* ------------------------------------------------------------------ upload */
 
-async function uploadAnswers(rows, { onProgress } = {}) {
-  const usable = rows.filter(r => r.question && !r.reason && (r.answer_bn || r.answer_en));
+async function uploadAnswers(rows, { onProgress, mode = 'empty' } = {}) {
+  /* Only the rows the policy allows may be sent — that keeps p_overwrite
+     accurate for 'pick', where some rows replace and others must not. */
+  const usable = rows.filter(r => answerRowWritesFor(r, mode));
   const payload = usable.map(r => ({
     id: r.question.id,
     answer_bn: r.answer_bn || null,
     answer_en: r.answer_en || null,
   }));
-  /* rows the preview already rejected (unknown question / no answer text) */
+  /* rows the preview rejected (unknown question / no answer text) */
   const unmatched = rows.filter(r => !r.question || !(r.answer_bn || r.answer_en)).length;
   if (!payload.length) return { updated: 0, skipped: 0, not_found: 0, unmatched, chunks: 0 };
 
@@ -164,7 +227,10 @@ async function uploadAnswers(rows, { onProgress } = {}) {
   const total = { updated: 0, skipped: 0, not_found: 0, unmatched, chunks: 0 };
   for (let i = 0; i < payload.length; i += CHUNK) {
     const slice = payload.slice(i, i + CHUNK);
-    const { data, error } = await AUTH.client.rpc('bulk_answers', { p_rows: slice, p_overwrite: !!T.overwrite });
+    const { data, error } = await AUTH.client.rpc('bulk_answers', {
+      p_rows: slice,
+      p_overwrite: mode === 'all' || mode === 'pick',
+    });
     if (error) throw error;
     const res = Array.isArray(data) ? data[0] : data;
     total.updated += Number(res?.updated || 0);
@@ -177,9 +243,21 @@ async function uploadAnswers(rows, { onProgress } = {}) {
   return total;
 }
 
+/* Same test as answerRowWrites(), but with an explicit policy (used by the
+   upload so the mode and the row set can never drift apart). */
+function answerRowWritesFor(r, mode) {
+  if (!r.question || !(r.answer_bn || r.answer_en)) return false;
+  if (!r.hasOld) return true;
+  return mode === 'all' || (mode === 'pick' && !!r.replace);
+}
+
 /* ------------------------------------------------------------------ UI */
 
-T.overwrite = false;
+/* Upload page state. `mode` is the replace policy chosen in the preview.
+   Assigned defensively so the module also loads under the plain-node test
+   harness, where T starts as a bare object. */
+T.answers = T.answers || { mode: 'empty' };
+if (!T.answers.mode) T.answers.mode = 'empty';
 
 function renderAnswerUpload() {
   if (!staffGate(false)) return;
@@ -219,17 +297,14 @@ function renderAnswerUpload() {
         </table>
         <p class="small muted">প্রশ্নের ধরনে অতি সংক্ষিপ্ত, সংক্ষিপ্ত, রচনামূলক, ব্যবহারিক (Practical), নৈর্ব্যক্তিক (MCQ) বা অতিরিক্ত ধরন লিখুন। ধরন প্রশ্ন শনাক্ত করতে সাহায্য করে; প্রশ্নের ধরন পরিবর্তন করে না। পুরোনো ফাইলেও কাজ করবে।</p>
         <p class="small muted">JSON: <code>[]</code> অ্যারে, <code>{"answers":[…]}</code> অথবা <code>{"t1-q-1":"উত্তর"}</code>।</p>
-        <label class="row" style="gap:.5rem;margin-top:.6rem">
-          <input type="checkbox" id="au-overwrite"> <span class="small">আগের উত্তর থাকলেও ওভাররাইট করুন</span>
-        </label>
+        <p class="small muted" style="margin-top:.8rem">${ic('arrows-rotate')} <b>আগের উত্তর থাকলে?</b>
+          যাচাইয়ের পর সিদ্ধান্ত নিতে পারবেন — শুধু খালি উত্তর পূরণ, সব প্রতিস্থাপন, অথবা টেবিল থেকে বেছে বেছে প্রতিস্থাপন।</p>
       </div>
     </div>
 
     <div id="au-preview" class="mt"></div>`;
 
   $('#au-template').onclick = downloadAnswerTemplate;
-  $('#au-overwrite').checked = T.overwrite;
-  $('#au-overwrite').onchange = e => { T.overwrite = e.target.checked; };
 
   const fileInput = $('#au-file');
   $('#au-drop').onclick = () => fileInput.click();
@@ -277,66 +352,127 @@ function parseAndPreview(text, kind) {
   }
   done();
 
-  const matched = matchAnswerRows(rows);
+  const matched = matchAnswerRows(rows, T.answers.mode);
   paintAnswerPreview(matched);
 }
 
+/* Counts for the preview badges, given the current policy and ticks. */
+function answerPreviewCounts(matched) {
+  const withText = matched.filter(r => r.question && (r.answer_bn || r.answer_en));
+  const willWrite = withText.filter(r => answerRowWrites(r));
+  const replacing = willWrite.filter(r => r.hasOld).length;
+  const filling = willWrite.length - replacing;
+  const skipped = withText.length - willWrite.length;
+  const unmatched = matched.length - withText.length;
+  return { willWrite: willWrite.length, replacing, filling, skipped, unmatched };
+}
+
 function paintAnswerPreview(matched) {
-  const okCount = matched.filter(r => r.question && !r.reason).length;
-  const badCount = matched.length - okCount;
   const box = $('#au-preview');
+  const stats = answerPreviewCounts(matched);
+  const mode = T.answers.mode;
+  const existing = matched.filter(r => r.hasOld && r.question && (r.answer_bn || r.answer_en)).length;
+  const showTicks = mode === 'pick';
+
   box.innerHTML = `<div class="card">
     <div class="spread">
       <h3 style="margin:0">${ic('list-check')} যাচাইয়ের ফলাফল</h3>
       <div class="row">
-        <span class="badge green">${num(okCount)} প্রস্তুত</span>
-        ${badCount ? `<span class="badge gold">${num(badCount)} বাদ যাবে</span>` : ''}
+        <span class="badge green">${num(stats.willWrite)} প্রস্তুত</span>
+        ${stats.replacing ? `<span class="badge gold">${num(stats.replacing)} প্রতিস্থাপন</span>` : ''}
+        ${stats.skipped ? `<span class="badge gray">${num(stats.skipped)} বাদ যাবে</span>` : ''}
       </div>
     </div>
+
+    ${existing ? `<div class="replace-box">
+      <p class="replace-h">${ic('arrows-rotate')} আগে থেকেই উত্তর আছে এমন ${num(existing)}টি প্রশ্ন পাওয়া গেছে — কী করবেন?</p>
+      <div class="replace-modes" role="radiogroup" aria-label="প্রতিস্থাপন নীতি">
+        ${Object.entries(OVERWRITE_MODES).map(([k, v]) => `
+          <label class="replace-opt ${mode === k ? 'on' : ''}">
+            <input type="radio" name="au-mode" value="${k}" ${mode === k ? 'checked' : ''}>
+            <span><b>${esc(v.label)}</b><span class="tiny muted">${esc(v.hint)}</span></span>
+          </label>`).join('')}
+      </div>
+      ${mode === 'pick' ? `<div class="row" style="gap:.4rem;margin-top:.5rem">
+        <button class="btn sm ghost" id="au-pick-all">${ic('check-double')} সবগুলো টিক দিন</button>
+        <button class="btn sm ghost" id="au-pick-none">${ic('xmark')} টিক সরান</button>
+      </div>` : ''}
+    </div>` : ''}
+
     <div class="table-wrap mt">
       <table class="table">
-        <thead><tr><th>#</th><th>প্রশ্ন</th><th>ধরন</th><th>উত্তর</th><th>অবস্থা</th></tr></thead>
-        <tbody>${matched.slice(0, 200).map(r => `
-          <tr class="${r.question && !r.reason ? '' : 'muted'}">
+        <thead><tr>${showTicks ? '<th></th>' : ''}<th>#</th><th>প্রশ্ন</th><th>ধরন</th><th>নতুন উত্তর</th><th>পুরোনো উত্তর</th><th>অবস্থা</th></tr></thead>
+        <tbody>${matched.slice(0, 200).map(r => {
+          const writes = answerRowWrites(r);
+          const st = ROW_STATE[r.state] || ROW_STATE.ready;
+          return `<tr class="${writes ? '' : 'muted'}">
+            ${showTicks ? `<td>${r.hasOld ? `<input type="checkbox" data-pick="${r.index}" ${r.replace ? 'checked' : ''} aria-label="সারি ${r.index} প্রতিস্থাপন">` : ''}</td>` : ''}
             <td>${num(r.index)}</td>
             <td>${r.question ? esc(r.question.question_bn.slice(0, 70)) : `<span class="tiny">${esc(pickCol(r.row, COL.id) || '—')}</span>`}</td>
-            <td>${esc(r.question ? typeLabel(r.question) : pickCol(r.row, COL.question_type) || '—')}</td>
-            <td>${esc((r.answer_bn || r.answer_en || '').slice(0, 60))}${(r.answer_bn || '').length > 60 ? '…' : ''}</td>
-            <td>${r.reason ? `<span class="badge gold">${esc(r.reason)}</span>` : '<span class="badge green">প্রস্তুত</span>'}</td>
-          </tr>`).join('')}</tbody>
+            <td class="tiny muted">${esc(r.question ? typeLabel(r.question) : pickCol(r.row, COL.question_type) || '—')}</td>
+            <td>${esc((r.__newText || (r.__newText = answerText(r.answer_bn || r.answer_en))).slice(0, 60))}${(r.__newText || '').length > 60 ? '…' : ''}</td>
+            <td class="tiny muted">${r.old_answer ? esc((r.__oldText || (r.__oldText = answerText(r.old_answer))).slice(0, 45)) + ((r.__oldText || '').length > 45 ? '…' : '') : '—'}</td>
+            <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
       </table>
     </div>
     ${matched.length > 200 ? `<p class="tiny muted">প্রথম ২০০টি দেখানো হচ্ছে (মোট ${num(matched.length)})।</p>` : ''}
     <div class="row-end mt">
       <button class="btn ghost" id="au-cancel">বাতিল</button>
-      <button class="btn primary" id="au-upload" ${okCount ? '' : 'disabled'}>
-        ${ic('cloud-arrow-up')} ${num(okCount)}টি উত্তর আপলোড করুন
+      <button class="btn primary" id="au-upload" ${stats.willWrite ? '' : 'disabled'}>
+        ${ic('cloud-arrow-up')} ${num(stats.willWrite)}টি উত্তর ${stats.replacing ? 'লিখুন (প্রতিস্থাপনসহ)' : 'আপলোড করুন'}
       </button>
     </div>
   </div>`;
+
   $('#au-cancel').onclick = () => { box.innerHTML = ''; };
+
+  /* switching the policy repaints the same table; nothing is written yet */
+  box.querySelectorAll('input[name="au-mode"]').forEach(el => {
+    el.onchange = () => {
+      T.answers.mode = el.value;
+      matched.forEach(r => { r.replace = false; });   // pick starts from nothing ticked
+      reapplyAnswerMode(matched, el.value);
+      paintAnswerPreview(matched);
+    };
+  });
+  const all = box.querySelector('#au-pick-all');
+  const none = box.querySelector('#au-pick-none');
+  if (all) all.onclick = () => { matched.forEach(r => { if (r.hasOld) r.replace = true; }); reapplyAnswerMode(matched, 'pick'); paintAnswerPreview(matched); };
+  if (none) none.onclick = () => { matched.forEach(r => { if (r.hasOld) r.replace = false; }); reapplyAnswerMode(matched, 'pick'); paintAnswerPreview(matched); };
+  box.querySelectorAll('[data-pick]').forEach(cb => {
+    cb.onchange = () => {
+      const row = matched.find(r => r.index === Number(cb.dataset.pick));
+      if (row) row.replace = cb.checked;
+      reapplyAnswerMode(matched, 'pick');
+      paintAnswerPreview(matched);
+    };
+  });
+
   const btn = $('#au-upload');
-  if (okCount) btn.onclick = () => doUploadAnswers(matched, btn);
+  if (stats.willWrite) btn.onclick = () => doUploadAnswers(matched, btn);
 }
 
 async function doUploadAnswers(matched, btn) {
-  const usable = matched.filter(r => r.question && !r.reason).length;
+  const stats = answerPreviewCounts(matched);
   btn.disabled = true;
-  const done = LOADER.start(`${toBn(usable)}টি উত্তর আপলোড হচ্ছে…`);
-  let total = 0;
+  const done = LOADER.start(`${toBn(stats.willWrite)}টি উত্তর আপলোড হচ্ছে…`);
   try {
-    const res = await uploadAnswers(matched, {
-      onProgress: (n, all) => { total = all; },
-    });
+    const res = await uploadAnswers(matched, { mode: T.answers.mode, onProgress: () => {} });
     done();
     const parts = [
       res.updated ? `${toBn(res.updated)}টি সংরক্ষিত` : '',
+      stats.replacing ? `তন্মধ্যে ${toBn(Math.min(res.updated, stats.replacing))}টি প্রতিস্থাপিত` : '',
       res.skipped ? `${toBn(res.skipped)}টি আগের উত্তর থাকায় বাদ` : '',
       res.not_found ? `${toBn(res.not_found)}টি প্রশ্ন পাওয়া যায়নি` : '',
       res.unmatched ? `${toBn(res.unmatched)}টি সারি বাদ গেছে` : '',
     ].filter(Boolean).join(' · ') || 'কিছু আপডেট হয়নি';
-    if (res.updated) { toast(parts, 'ok'); go('questions'); }
-    else toast(parts, 'err');
+    if (res.updated) {
+      DB.forgetAnswer();          // the detail modal must not show the old text
+      toast(parts, 'ok');
+      go('questions');
+    } else toast(parts, 'err');
   } catch (e) {
     done();
     console.error(e);

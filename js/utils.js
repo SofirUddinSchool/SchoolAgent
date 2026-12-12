@@ -81,12 +81,96 @@ function fixGlyphs(s) {
   return String(s ?? '').replace(/[\u2500-\u257f\u2190-\u21ff\u2794\u27f6\u25c0\u25b6\u2022]/g,
     m => GLYPH_FIX[m] ?? '-');
 }
-/* Answer text → safe HTML for the reading view. Lines stay lines, ``` fenced
-   blocks and `inline code` become real code, and glyphs Mekholi cannot draw are
-   swapped for ASCII so nothing renders as a tofu box. */
-function answerHTML(text) {
+/* ------------------------------------------------------------------ answer HTML
+   Answers in the bank are authored as HTML (<p>, <b>, <ul><li>, <table>…), so
+   the reading views must render them as markup, not as escaped text. Doing that
+   with innerHTML needs an allow-list: DOMParser gives us an inert document (no
+   scripts run, no images load while parsing), and only known tags/attributes
+   survive the walk. Anything else is dropped and `on*` handlers never make it.
+
+   Plain-text answers (line breaks, `code`, ``` fences) still render correctly:
+   text is escaped first, then the small amount of markup it may contain is
+   re-applied. */
+const ANSWER_TAGS = new Set(['p', 'br', 'hr', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'ins', 'mark',
+  'small', 'sub', 'sup', 'code', 'pre', 'kbd', 'samp', 'span', 'div',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+  'blockquote', 'q', 'cite', 'abbr', 'figure', 'figcaption']);
+/* attributes kept per tag; `style` is filtered separately */
+const ANSWER_ATTRS = {
+  '*': ['style', 'dir', 'lang', 'title', 'class'],
+  table: ['border', 'cellpadding', 'cellspacing', 'width', 'align', 'summary'],
+  td: ['colspan', 'rowspan', 'width', 'align', 'valign', 'nowrap'],
+  th: ['colspan', 'rowspan', 'width', 'align', 'valign', 'scope', 'nowrap'],
+  col: ['span', 'width'], colgroup: ['span', 'width'],
+  ol: ['start', 'type', 'reversed'], ul: ['type'], li: ['value'],
+  span: ['class'], div: ['class', 'align'], p: ['align'],
+};
+const ANSWER_STYLE_OK = /^(text-align|text-decoration|font-weight|font-style|padding|padding-(top|right|bottom|left)|margin|margin-(top|right|bottom|left)|border|border-(top|right|bottom|left|collapse|width|style|color)|background|background-color|color|width|height|max-width|min-width|vertical-align|white-space|line-height|font-size|list-style(-type)?|direction)$/i;
+
+/* Keep only declarations on the allow-list; drop url(), expression() etc. */
+function safeStyle(css) {
+  return String(css || '').split(';').map(decl => {
+    const i = decl.indexOf(':');
+    if (i < 0) return '';
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const val = decl.slice(i + 1).trim();
+    if (!prop || !val || !ANSWER_STYLE_OK.test(prop)) return '';
+    if (/url\s*\(|expression\s*\(|javascript:|@import|<|>/i.test(val)) return '';
+    return `${prop}: ${val}`;
+  }).filter(Boolean).join('; ');
+}
+
+/* Clean one parsed node into a DOM node we are happy to insert. */
+function sanitizeAnswerNode(node, doc) {
+  const walk = n => {
+    if (n.nodeType === 3) return doc.createTextNode(n.nodeValue);          // text
+    if (n.nodeType !== 1) return null;                                     // comments, etc.
+    const tag = n.tagName.toLowerCase();
+    if (!ANSWER_TAGS.has(tag)) {
+      /* Unknown wrapper (font, center, section, …): keep its children. */
+      const frag = doc.createDocumentFragment();
+      [...n.childNodes].forEach(c => { const k = walk(c); if (k) frag.appendChild(k); });
+      return frag;
+    }
+    const el = doc.createElement(tag);
+    const allowed = new Set([...(ANSWER_ATTRS['*'] || []), ...(ANSWER_ATTRS[tag] || [])]);
+    for (const attr of [...n.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on')) continue;                                 // never
+      if (!allowed.has(name)) continue;
+      if (name === 'style') {
+        const css = safeStyle(attr.value);
+        if (css) el.setAttribute('style', css);
+        continue;
+      }
+      if (/^(href|src)$/.test(name)) continue;                             // no links/media
+      el.setAttribute(name, attr.value);
+    }
+    [...n.childNodes].forEach(c => { const k = walk(c); if (k) el.appendChild(k); });
+    return el;
+  };
+  return walk(node);
+}
+
+/* Looks like markup worth parsing? (a bare `<` or an arrow does not count) */
+const looksLikeHTML = s => /<\/?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?\/?>/.test(String(s || ''));
+
+function renderAnswerHTML(text) {
+  const src = String(text ?? '');
+  if (!looksLikeHTML(src)) return answerTextHTML(src);
+  const doc = new DOMParser().parseFromString(`<body>${fixGlyphs(src)}</body>`, 'text/html');
+  const out = document.createElement('div');
+  [...doc.body.childNodes].forEach(n => { const k = sanitizeAnswerNode(n, document); if (k) out.appendChild(k); });
+  return out.innerHTML;
+}
+
+/* Plain-text answers: escaped, line breaks kept, `inline code` and ``` fences
+   marked up, glyphs Mekholi cannot draw swapped for ASCII. */
+function answerTextHTML(text) {
   const lines = fixGlyphs(text).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+$/, ''));
-  const out = [];            // { html } for text lines, { block } for code blocks
+  const out = [];            // { html } for text runs, { block } for code blocks
   let fence = null, buf = [];
   const flushText = () => { if (buf.length) { out.push({ html: buf.join('<br>') }); buf = []; } };
   for (const line of lines) {
@@ -101,10 +185,27 @@ function answerHTML(text) {
   if (fence !== null && fence.length) out.push({ block: `<pre><code>${esc(fence.join('\n'))}</code></pre>` });
   flushText();
   return out.map(o => o.block || o.html).join('<br>')
-    .replace(/^(<br>)+|(<br>)+$/g, '')            // no dangling breaks at the edges
+    .replace(/^(<br>)+|(<br>)+$/g, '')
     .replace(/<br>(<pre>)/g, '$1')
     .replace(/(<\/pre>)<br>/g, '$1')
     .replace(/(<br>){3,}/g, '<br><br>');
+}
+
+/* Public entry point used by the detail modal, the practice card and the
+   teacher previews: HTML in, safe HTML out. */
+function answerHTML(text) { return renderAnswerHTML(text); }
+
+/* Plain-text version for titles, CSV previews and <input> values. */
+function answerText(text) {
+  const src = String(text ?? '');
+  if (!looksLikeHTML(src)) return src;
+  const doc = new DOMParser().parseFromString(`<body>${fixGlyphs(src)}</body>`, 'text/html');
+  /* block-ish elements get a line each so the text stays readable */
+  doc.body.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6, br').forEach(el => {
+    el.appendChild(doc.createTextNode('\n'));
+  });
+  doc.body.querySelectorAll('td, th').forEach(el => el.appendChild(doc.createTextNode(' ')));
+  return (doc.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /* Expand a Bangla/English query into search terms (handles ১↔1, etc.) */

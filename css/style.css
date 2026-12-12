@@ -347,6 +347,25 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 .qd-dim{opacity:.65;font-size:.85em}
 .qd-answer{margin:1.3rem 0 0;padding:1rem 1.1rem;background:var(--bg-2);border:1px solid var(--line);border-radius:10px}
 .qd-ans-text{font-size:1.02rem;line-height:1.95;white-space:normal;color:var(--ink);word-break:break-word}
+/* Answers are authored as HTML: give the block elements a readable rhythm and
+   keep tables inside the panel. */
+.qd-ans-text p{margin:0 0 .7rem}
+.qd-ans-text p:last-child{margin-bottom:0}
+.qd-ans-text ul,.qd-ans-text ol{margin:0 0 .7rem;padding-inline-start:1.35rem}
+.qd-ans-text li{margin:.15rem 0}
+.qd-ans-text h1,.qd-ans-text h2,.qd-ans-text h3,.qd-ans-text h4,.qd-ans-text h5,.qd-ans-text h6{
+  margin:.9rem 0 .45rem;line-height:1.5;font-weight:700}
+.qd-ans-text h1{font-size:1.15rem}.qd-ans-text h2{font-size:1.08rem}
+.qd-ans-text h3,.qd-ans-text h4,.qd-ans-text h5,.qd-ans-text h6{font-size:1rem}
+.qd-ans-text :first-child{margin-top:0}
+.qd-ans-text b,.qd-ans-text strong{font-weight:700}
+.qd-ans-text table{border-collapse:collapse;width:100%;margin:.6rem 0;font-size:.88em;display:block;overflow-x:auto}
+.qd-ans-text th,.qd-ans-text td{border:1px solid var(--line);padding:.4rem .55rem;text-align:start;vertical-align:top}
+.qd-ans-text th{background:var(--bg);font-weight:700}
+.qd-ans-text tr:nth-child(even) td{background:color-mix(in srgb, var(--bg) 45%, transparent)}
+.qd-ans-text blockquote{margin:.6rem 0;padding:.3rem .8rem;border-inline-start:3px solid var(--brand-soft);color:var(--ink-2)}
+.qd-ans-text hr{border:0;border-top:1px solid var(--line);margin:.8rem 0}
+.qd-ans-text sub,.qd-ans-text sup{font-size:.75em}
 .qd-ans-text code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;
   background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.05em .3em}
 .qd-ans-text pre{margin:.5rem 0;padding:.7rem .8rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;
@@ -374,3 +393,19 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
   .qd-answer{padding:.8rem .85rem}
   .qd-ans-text{line-height:1.85}
 }
+
+/* ---------- answer upload: replace policy ---------- */
+.replace-box{margin-top:.9rem;padding:.8rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--bg-2)}
+.replace-h{margin:0 0 .6rem;font-size:.85rem;font-weight:700;color:var(--ink-2)}
+.replace-modes{display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.replace-opt{display:flex;gap:.5rem;align-items:flex-start;padding:.55rem .65rem;border:1px solid var(--line);
+  border-radius:8px;background:var(--card);cursor:pointer;transition:.15s;font-size:.82rem;line-height:1.45}
+.replace-opt:hover{border-color:var(--brand)}
+.replace-opt.on{border-color:var(--brand);background:var(--brand-soft)}
+.replace-opt input{margin-top:.2rem;flex:none;accent-color:var(--brand)}
+.replace-opt b{display:block;font-weight:700}
+.replace-opt .tiny{display:block;margin-top:.15rem}
+
+/* practice card: the revealed answer can be a whole HTML document section */
+.p-answer{margin:.4rem 0 .8rem;text-align:start}
+.p-answer .qd-ans-text{font-size:.98rem}

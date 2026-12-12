@@ -193,8 +193,8 @@ function openQuestion(id) {
     ${(q.alternatives || []).length ? `<div class="qd-alts">${q.alternatives.map(a =>
       `<p><span class="qd-or">অথবা</span> ${esc(a.text)}${(a.years || []).length ? ` <span class="qd-dim">(${a.years.map(num).join(', ')})</span>` : ''}</p>`).join('')}</div>` : ''}
 
-    <div class="qd-answer" id="qd-answer" aria-live="polite">
-      <p class="qd-loading">${ic('spinner', 'fa-spin')} উত্তর আনা হচ্ছে…</p>
+    <div class="qd-answer" id="qd-answer" aria-live="polite" aria-busy="true">
+      <div class="qd-loading" role="status"><span class="answer-loader" aria-hidden="true"></span><span>উত্তর আনা হচ্ছে…</span></div>
     </div>
 
     <div class="qd-actions">
@@ -222,10 +222,15 @@ function openQuestion(id) {
   const box = root.querySelector('#qd-answer');
   const paint = res => {
     if (!root.contains(box)) return;                  // modal was replaced meanwhile
+    box.setAttribute('aria-busy', 'false');
     if (res.error) {
       box.innerHTML = `<p class="qd-missing err">${ic('triangle-exclamation')} উত্তর আনা যায়নি — সার্ভার ত্রুটি। <button class="qd-retry" id="qd-retry">আবার চেষ্টা করুন</button></p>`;
       const r = box.querySelector('#qd-retry');
-      if (r) r.onclick = () => { box.innerHTML = `<p class="qd-loading">${ic('spinner', 'fa-spin')} উত্তর আনা হচ্ছে…</p>`; DB.fetchAnswer(id, true).then(paint); };
+      if (r) r.onclick = () => {
+        box.setAttribute('aria-busy', 'true');
+        box.innerHTML = `<div class="qd-loading" role="status"><span class="answer-loader" aria-hidden="true"></span><span>উত্তর আনা হচ্ছে…</span></div>`;
+        DB.fetchAnswer(id, true).then(paint).catch(error => paint({ error }));
+      };
       return;
     }
     const bn = (res.answer_bn || '').trim();
@@ -238,7 +243,8 @@ function openQuestion(id) {
       ${en ? `<div class="qd-ans-text qd-dim">${answerHTML(en)}</div>` : ''}`;
   };
   const local = { answer_bn: q.answer_bn || null, answer_en: q.answer_en || null, error: null };
-  DB.fetchAnswer(id).then(res => paint(res.error && local.answer_bn ? local : res)).catch(() => paint(local));
+  DB.fetchAnswer(id).then(res => paint(res.error && (local.answer_bn || local.answer_en) ? local : res))
+    .catch(error => paint(local.answer_bn || local.answer_en ? local : { error }));
 
   /* ---- quiet actions ---- */
   root.querySelector('#d-star').onclick = async () => { await DB.toggleBookmark(id); refreshCounts(); openQuestion(id); render(); };

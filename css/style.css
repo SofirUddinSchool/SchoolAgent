@@ -409,3 +409,9 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 /* practice card: the revealed answer can be a whole HTML document section */
 .p-answer{margin:.4rem 0 .8rem;text-align:start}
 .p-answer .qd-ans-text{font-size:.98rem}
+
+/* Answer loading state: a visible, font-independent animated indicator. */
+.qd-loading{display:flex;align-items:center;gap:.75rem;min-height:2.2rem;color:var(--ink-2)}
+.answer-loader{display:inline-block;flex:0 0 auto;width:1.45rem;height:1.45rem;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:answer-loader-spin .8s linear infinite}
+@keyframes answer-loader-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.answer-loader{animation:none;border-right-color:var(--brand)}}

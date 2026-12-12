@@ -410,8 +410,8 @@ function paintAnswerPreview(matched) {
             <td>${num(r.index)}</td>
             <td>${r.question ? esc(r.question.question_bn.slice(0, 70)) : `<span class="tiny">${esc(pickCol(r.row, COL.id) || '—')}</span>`}</td>
             <td class="tiny muted">${esc(r.question ? typeLabel(r.question) : pickCol(r.row, COL.question_type) || '—')}</td>
-            <td>${esc((r.answer_bn || r.answer_en || '').slice(0, 60))}${(r.answer_bn || '').length > 60 ? '…' : ''}</td>
-            <td class="tiny muted">${r.old_answer ? esc(r.old_answer.slice(0, 45)) + (r.old_answer.length > 45 ? '…' : '') : '—'}</td>
+            <td>${esc((r.__newText || (r.__newText = answerText(r.answer_bn || r.answer_en))).slice(0, 60))}${(r.__newText || '').length > 60 ? '…' : ''}</td>
+            <td class="tiny muted">${r.old_answer ? esc((r.__oldText || (r.__oldText = answerText(r.old_answer))).slice(0, 45)) + ((r.__oldText || '').length > 45 ? '…' : '') : '—'}</td>
             <td><span class="badge ${st.cls}">${esc(st.label)}</span></td>
           </tr>`;
         }).join('')}</tbody>

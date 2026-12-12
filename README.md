@@ -13,7 +13,7 @@ papers, and get board-question intelligence — all backed by **Supabase**.
 |---|---|
 | **Home** | Greeting, live stats, subject cards with mastery %, board-frequency chart, quick actions |
 | **Question Bank** | Bangla + English search with highlighting, subject/chapter/type/importance/year filters, 7 sort modes (incl. **by question type**), board-only / extra / starred filters. Types: অতি সংক্ষিপ্ত · সংক্ষিপ্ত · রচনামূলক · ব্যবহারিক — each with its অতিরিক্ত variant, filterable separately |
-| **Question detail** | A reading view: subject · chapter breadcrumb, the question, and the answer pulled live from Supabase as plain text (line breaks, `inline code` and ``` code blocks preserved). Board history and “অথবা” alternatives, quiet bookmark / paper / copy / practice actions, related questions from the same chapter |
+| **Question detail** | A reading view: subject · chapter breadcrumb, the question, and the answer pulled live from Supabase and **rendered as HTML** (paragraphs, bold, lists, headings and tables — run through an allow-list so scripts, `on*` handlers and `javascript:` URLs can never execute). Board history and “অথবা” alternatives, quiet bookmark / paper / copy / practice actions, related questions from the same chapter |
 | **Practice** | Flashcard sessions (mixed / board / top / weak / per-subject), Again–Good–Easy grading, mastery %, streaks |
 | **Exam Paper Builder** | Pick from pool or auto-generate by type counts, reorder, per-question marks, school/exam header, print/PDF, save & reload papers |
 | **Saved** | Bookmark suggestion list, print it, export JSON |

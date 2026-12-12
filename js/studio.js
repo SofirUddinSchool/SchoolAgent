@@ -51,7 +51,7 @@ function renderPractice() {
     <p class="q">${esc(q.question_bn)}</p>
     ${(q.alternatives || []).length ? `<div class="alt-box" style="text-align:left">${q.alternatives.map(a => `<div class="alt"><span class="badge gold">অথবা</span> ${esc(a.text)}</div>`).join('')}</div>` : ''}
     ${P.revealed
-      ? `<div style="text-align:left" class="p-answer"><p class="qd-ans-text">${q.answer_bn ? answerHTML(q.answer_bn) : 'উত্তর এখনো যোগ করা হয়নি।'}</p></div>
+      ? `<div style="text-align:left" class="p-answer"><div class="qd-ans-text">${q.answer_bn ? answerHTML(q.answer_bn) : 'উত্তর এখনো যোগ করা হয়নি।'}</div></div>
          <div class="grade-row">
            <button class="btn danger" data-grade="again">${GLYPH.again} আবার</button>
            <button class="btn" data-grade="good">${GLYPH.good} ভালো</button>

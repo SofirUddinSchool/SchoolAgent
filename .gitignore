@@ -3,3 +3,6 @@ node_modules/
 *.log
 .DS_Store
 supabase/seed_batches/
+
+# Git Auto Commit Generator learned data
+.git-auto-commit/

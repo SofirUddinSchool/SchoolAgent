@@ -125,7 +125,10 @@ h1{font-size:1.5rem;margin:.2rem 0 .4rem} h2{font-size:1.2rem;margin:1.2rem 0 .6
 .qcard .q-text{font-weight:600;font-size:1.02rem;flex:1;cursor:pointer}
 .qcard .q-text:hover{color:var(--brand)}
 .qcard .q-meta{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.55rem}
-.qcard .q-actions{display:flex;gap:.35rem;margin-top:.7rem;flex-wrap:wrap}
+.qcard .q-actions{display:flex;gap:.3rem;margin-top:.65rem;flex-wrap:wrap;align-items:center}
+.qcard .q-actions .btn{font-size:.75rem;padding:.28rem .5rem;border-color:transparent;background:transparent;color:var(--ink-2);font-weight:600}
+.qcard .q-actions .btn:hover{background:var(--bg);border-color:transparent;transform:none;color:var(--brand)}
+.qcard .q-actions .btn.primary{background:transparent;color:var(--brand);border-color:transparent}
 .alt-box{margin-top:.6rem;border-left:3px solid var(--gold);background:var(--bg);border-radius:0 var(--radius-s) var(--radius-s) 0;padding:.55rem .8rem}
 .alt-box .alt{padding:.25rem 0}
 .icon-btn{border:1px solid var(--line);background:var(--card);border-radius:var(--radius-s);width:36px;height:36px;display:inline-grid;place-items:center;cursor:pointer;transition:.15s;font-size:1rem}
@@ -324,3 +327,50 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
   text-align:center;transition:.15s}
 .dropzone:hover,.dropzone.over{border-color:var(--brand);background:var(--brand-soft)}
 .dropzone .big{font-size:1.6rem;color:var(--brand)}
+
+/* ---------- question detail: question + answer only ----------
+   Everything else in this dialog (breadcrumb, tags, actions, related links) is
+   intentionally small, grey and borderless so the eye lands on the text. */
+.dialog.qdetail{max-width:760px;padding:1.15rem 1.35rem 1.3rem}
+.qd-top{display:flex;align-items:flex-start;gap:.75rem;justify-content:space-between}
+.qd-crumb{margin:0;font-size:.72rem;font-weight:600;line-height:1.5;color:var(--ink-2);opacity:.75;letter-spacing:.01em}
+.qd-x{border:0;background:transparent;color:var(--ink-2);opacity:.5;cursor:pointer;padding:.15rem .25rem;border-radius:6px;font-size:.95rem;line-height:1}
+.qd-x:hover{opacity:1;background:var(--bg)}
+.qd-q{font-size:1.4rem;font-weight:700;line-height:1.6;margin:1.1rem 0 .15rem}
+.qd-qen{font-size:.85rem;color:var(--ink-2);margin:.15rem 0 0;opacity:.8}
+.qd-tags{display:flex;flex-wrap:wrap;gap:.35rem .85rem;margin:.7rem 0 0;font-size:.72rem;color:var(--ink-2);opacity:.72}
+.qd-tags .stars{font-size:.68rem}
+.qd-tags .stars i{font-size:.65rem}
+.qd-alts{margin:.9rem 0 0;padding:.55rem .8rem;border-left:2px solid var(--line);font-size:.92rem;color:var(--ink-2)}
+.qd-alts p{margin:.25rem 0}
+.qd-or{font-size:.72rem;font-weight:700;color:var(--gold);margin-right:.35rem}
+.qd-dim{opacity:.65;font-size:.85em}
+.qd-answer{margin:1.3rem 0 0;padding:1rem 1.1rem;background:var(--bg-2);border:1px solid var(--line);border-radius:10px}
+.qd-ans-text{font-size:1.02rem;line-height:1.95;white-space:normal;color:var(--ink);word-break:break-word}
+.qd-ans-text code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;
+  background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.05em .3em}
+.qd-ans-text pre{margin:.5rem 0;padding:.7rem .8rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+  overflow-x:auto;direction:ltr;text-align:left}
+.qd-ans-text pre code{background:none;border:0;padding:0;font-size:.82rem;line-height:1.7;white-space:pre}
+.qd-ans-text + .qd-ans-text{margin-top:.7rem;padding-top:.7rem;border-top:1px dashed var(--line)}
+.qd-loading,.qd-missing{margin:0;font-size:.88rem;color:var(--ink-2)}
+.qd-missing.err{color:var(--bad)}
+.qd-retry{margin-inline-start:.4rem;border:0;background:transparent;color:var(--brand);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:underline;padding:0}
+.qd-actions{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:1rem}
+.qd-act{display:inline-flex;align-items:center;gap:.3rem;border:0;background:transparent;color:var(--ink-2);opacity:.7;
+  font:inherit;font-size:.75rem;font-weight:600;padding:.3rem .5rem;border-radius:7px;cursor:pointer;transition:.15s}
+.qd-act:hover{opacity:1;background:var(--bg);color:var(--brand)}
+.qd-act.on{color:var(--brand);opacity:1}
+.qd-act.danger:hover{color:var(--bad)}
+.qd-act .fa-solid{font-size:.8em}
+.qd-more{margin-top:1.4rem;border-top:1px solid var(--line);padding-top:.7rem}
+.qd-more-h{margin:0 0 .35rem;font-size:.72rem;font-weight:700;text-transform:none;color:var(--ink-2);opacity:.7;letter-spacing:.01em}
+.qd-more-i{display:block;width:100%;text-align:start;border:0;background:transparent;font:inherit;font-size:.82rem;line-height:1.7;
+  color:var(--ink-2);opacity:.8;padding:.28rem .4rem;border-radius:6px;cursor:pointer}
+.qd-more-i:hover{opacity:1;background:var(--bg);color:var(--brand)}
+@media (max-width:520px){
+  .qdetail{padding:1rem}
+  .qd-q{font-size:1.18rem}
+  .qd-answer{padding:.8rem .85rem}
+  .qd-ans-text{line-height:1.85}
+}

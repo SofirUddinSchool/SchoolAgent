@@ -51,7 +51,7 @@ const SORTS = {
   importance: { label: 'গুরুত্ব অনুসারে', fn: (a, b) => b.importance_score - a.importance_score },
   board:      { label: 'বোর্ডে আসার সংখ্যা', fn: (a, b) => b.board_count - a.board_count },
   latest:     { label: 'সর্বশেষ বোর্ড সাল', fn: (a, b) => Math.max(...(b.board_years || [0])) - Math.max(...(a.board_years || [0])) },
-  type:       { label: 'প্রশ্নের ধরন', fn: (a, b) => a.base_type.localeCompare(b.base_type) || (a.q_no - b.q_no) },
+  type:       { label: 'প্রশ্নের ধরন', fn: (a, b) => (typeRank(a) - typeRank(b)) || (a.chapter_num - b.chapter_num) || (a.q_no - b.q_no) },
   alt:        { label: 'বিকল্প প্রশ্নের সংখ্যা', fn: (a, b) => (b.alternatives?.length || 0) - (a.alternatives?.length || 0) },
   ch_imp:     { label: 'অধ্যায় + গুরুত্ব', fn: (a, b) => (a.chapter_num - b.chapter_num) || (b.importance_score - a.importance_score) },
 };
@@ -62,7 +62,12 @@ function filteredQuestions(o = {}) {
   let list = qs().filter(q => {
     if (f.subjectId !== 'all' && q.subject_id !== f.subjectId) return false;
     if (f.chapterId !== 'all' && q.chapter_id !== f.chapterId) return false;
-    if (f.type !== 'all' && q.base_type !== f.type) return false;
+    if (f.type !== 'all') {
+      /* accepts 'broad', 'extra:broad' (only the অতিরিক্ত variant) or 'extra' */
+      if (f.type === 'extra') { if (!q.is_extra) return false; }
+      else if (f.type.startsWith('extra:')) { if (!q.is_extra || q.base_type !== f.type.slice(6)) return false; }
+      else if (q.base_type !== f.type) return false;
+    }
     if (f.tier !== 'all' && q.importance_tier !== f.tier) return false;
     if (f.year !== 'all' && !(q.board_years || []).includes(+f.year)) return false;
     if (f.boardOnly && !q.board_count) return false;
@@ -94,7 +99,7 @@ function qCard(q, i) {
       <button class="icon-btn ${bm ? 'on' : ''}" data-act="star" title="সংরক্ষণ" aria-label="সংরক্ষণ"><i class="fa-solid fa-star${bm ? '' : ' hollow'}"></i></button>
     </div>
     <div class="q-meta">
-      <span class="badge gray">${esc(TYPE[q.base_type]?.label || q.base_type)}</span>
+      <span class="badge gray">${esc(typeLabel(q))}</span>
       <span class="badge gray">${esc(q.subject_name || '')}</span>
       <span class="tiny muted">${esc(q.chapter_title || '')}</span>
       <span class="stars ${TIER[q.importance_tier]?.cls || ''}" title="${esc(TIER[q.importance_tier]?.label || '')}">${tierStars(q.importance_tier)}</span>
@@ -144,46 +149,98 @@ function toggleInPaper(qid) {
   savePaperState(); refreshCounts(); render();
 }
 
-/* ------------------------------------------------------------- detail modal */
+/* "বিষয় · অধ্যায়" line for the detail view. Falls back gracefully when a
+   chapter row is missing rather than printing a raw id like trade-1-ch3. */
+function crumbText(q) {
+  const subj = q.subject_name || subjName(q.subject_id) || '';
+  const chap = q.chapter_title || chapTitle(q.chapter_id) || '';
+  const chapter = /-ch\d+$/.test(chap) ? '' : chap;
+  return [subj, chapter].filter(Boolean).join(' · ');
+}
+const subjName = id => DB.store.subjects.find(s => s.id === id)?.name_bn || '';
+const chapTitle = id => DB.store.chapters.find(c => c.id === id)?.title_bn || '';
+
+/* ------------------------------------------------------------- detail modal
+   A reading surface, not a form. The question and its answer (pulled from the
+   backend) are the only things with visual weight; the subject · chapter
+   breadcrumb, the tags, the actions and the related-question links are all
+   deliberately quiet. */
 function openQuestion(id) {
   const q = qById(id); if (!q) return;
   const m = mastery(id);
-  const similar = qs().filter(x => x.id !== id && x.chapter_id === q.chapter_id && x.base_type === q.base_type).slice(0, 5);
   const inPaper = S.paper.items.some(it => it.qid === id);
-  $('#modal-root').innerHTML = `<div class="overlay" data-close><div class="dialog wide">
-    <div class="spread"><h3 style="margin:0">${esc(q.subject_name || '')} · ${esc(q.chapter_title || '')}</h3>
-      <button class="icon-btn" data-x aria-label="বন্ধ">${GLYPH.cross}</button></div>
-    <p style="font-size:1.15rem;font-weight:700;margin:.8rem 0">${highlight(q.question_bn, S.query)}</p>
-    ${q.question_en ? `<p class="muted">${esc(q.question_en)}</p>` : ''}
-    <div class="row">
-      <span class="badge gray">${esc(TYPE[q.base_type]?.label || q.base_type)}</span>
-      <span class="stars ${TIER[q.importance_tier]?.cls}">${tierStars(q.importance_tier)} ${esc(TIER[q.importance_tier]?.label || '')}</span>
-      <span class="badge">গুরুত্ব স্কোর: ${num(q.importance_score)}</span>
-      ${(q.board_years || []).length ? `<span class="badge green">বোর্ডে এসেছে ${num(q.board_count)} বার: ${q.board_years.map(num).join(', ')}</span>` : '<span class="badge gray">বোর্ডে এখনো আসেনি</span>'}
-      ${q.is_extra ? '<span class="badge gray">অতিরিক্ত প্রশ্ন</span>' : ''}
-      ${m.count ? `<span class="badge">${m.level === 2 ? `${GLYPH.check} শেখা` : m.level === 0 ? `${GLYPH.again} আবার দরকার` : `${GLYPH.good} চলমান`} (${num(m.count)} বার প্র্যাকটিস)</span>` : ''}
-    </div>
-    ${(q.alternatives || []).length ? `<h3>অথবা (বিকল্প)</h3><div class="alt-box">${q.alternatives.map(a => `<div class="alt"><span class="badge gold">অথবা</span> ${esc(a.text)} ${(a.years || []).length ? `<span class="tiny muted">(${a.years.map(num).join(', ')})</span>` : ''}</div>`).join('')}</div>` : ''}
-    <label class="f">উত্তর / নোট</label>
-    <textarea class="input" id="d-answer" placeholder="এখানে উত্তর বা নোট লিখুন…">${esc(q.answer_bn || '')}</textarea>
-    <div class="row-end mt"><button class="btn sm" id="d-save-answer">${ic('floppy-disk')} উত্তর সংরক্ষণ</button></div>
-    <div class="row mt">
-      <button class="btn sm ${DB.isBookmarked(id) ? 'primary' : ''}" id="d-star">${DB.isBookmarked(id) ? `${ic('star')} সংরক্ষিত` : `${ic('star')} সংরক্ষণ`}</button>
-      <button class="btn sm" id="d-paper">${inPaper ? `${GLYPH.check} পেপারে আছে` : `${GLYPH.plus} পেপারে যোগ`}</button>
-      <button class="btn sm ghost" id="d-copy">${ic('copy')} কপি</button>
-      <button class="btn sm ghost" id="d-practice">${ic('brain')} প্র্যাকটিস</button>
-      ${q.source === 'custom' ? `<button class="btn sm danger" id="d-del">${ic('trash')} মুছুন</button>` : ''}
-    </div>
-    ${similar.length ? `<h3 class="mt">একই অধ্যায়ের আরও প্রশ্ন</h3>${similar.map(s => `<div class="row spread" style="padding:.35rem 0;border-bottom:1px solid var(--line)"><span>${esc(s.question_bn)}</span><button class="btn sm ghost" data-sim="${esc(s.id)}">দেখুন</button></div>`).join('')}` : ''}
-  </div></div>`;
   const root = $('#modal-root');
-  const close = () => root.innerHTML = '';
+  const related = qs().filter(x => x.id !== id && x.chapter_id === q.chapter_id).slice(0, 6);
+
+  root.innerHTML = `<div class="overlay" data-close><div class="dialog wide qdetail" role="dialog" aria-modal="true" aria-label="প্রশ্নের বিস্তারিত">
+    <div class="qd-top">
+      <p class="qd-crumb">${esc(crumbText(q))}</p>
+      <button class="qd-x" data-x aria-label="বন্ধ">${GLYPH.cross}</button>
+    </div>
+
+    <p class="qd-q">${highlight(q.question_bn, S.query)}</p>
+    ${q.question_en ? `<p class="qd-qen">${esc(q.question_en)}</p>` : ''}
+
+    <div class="qd-tags">
+      <span>${esc(typeLabel(q))}</span>
+      <span>${tierStars(q.importance_tier)} ${esc(TIER[q.importance_tier]?.label || '')}</span>
+      ${(q.board_years || []).length
+        ? `<span>বোর্ডে এসেছে ${num(q.board_count)} বার: ${q.board_years.map(num).join(', ')}</span>`
+        : '<span>বোর্ডে এখনো আসেনি</span>'}
+      ${m.count ? `<span>${num(m.count)} বার প্র্যাকটিস</span>` : ''}
+    </div>
+
+    ${(q.alternatives || []).length ? `<div class="qd-alts">${q.alternatives.map(a =>
+      `<p><span class="qd-or">অথবা</span> ${esc(a.text)}${(a.years || []).length ? ` <span class="qd-dim">(${a.years.map(num).join(', ')})</span>` : ''}</p>`).join('')}</div>` : ''}
+
+    <div class="qd-answer" id="qd-answer" aria-live="polite">
+      <p class="qd-loading">${ic('spinner', 'fa-spin')} উত্তর আনা হচ্ছে…</p>
+    </div>
+
+    <div class="qd-actions">
+      <button class="qd-act ${DB.isBookmarked(id) ? 'on' : ''}" id="d-star">${DB.isBookmarked(id) ? `${ic('star')} সংরক্ষিত` : `${ic('star')} সংরক্ষণ`}</button>
+      <button class="qd-act ${inPaper ? 'on' : ''}" id="d-paper">${inPaper ? `${GLYPH.check} পেপারে আছে` : `${GLYPH.plus} পেপারে যোগ`}</button>
+      <button class="qd-act" id="d-copy">${ic('copy')} কপি</button>
+      <button class="qd-act" id="d-practice">${ic('brain')} প্র্যাকটিস</button>
+      ${q.source === 'custom' ? `<button class="qd-act danger" id="d-del">${ic('trash')} মুছুন</button>` : ''}
+    </div>
+
+    ${related.length ? `<div class="qd-more">
+      <p class="qd-more-h">একই অধ্যায়ের আরও প্রশ্ন</p>
+      ${related.map(s => `<button class="qd-more-i" data-sim="${esc(s.id)}">${esc(s.question_bn)}</button>`).join('')}
+    </div>` : ''}
+  </div></div>`;
+
+  const close = () => { root.innerHTML = ''; };
   root.querySelector('[data-x]').onclick = close;
   root.querySelector('[data-close]').onclick = e => { if (e.target === e.currentTarget) close(); };
-  root.querySelector('#d-save-answer').onclick = async () => {
-    q.answer_bn = root.querySelector('#d-answer').value.trim();
-    await DB.upsertQuestion(q); toast('উত্তর সংরক্ষিত'); render();
+  document.addEventListener('keydown', function escKey(e) {
+    if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escKey); }
+  });
+
+  /* ---- the answer: plain text, straight from the backend ---- */
+  const box = root.querySelector('#qd-answer');
+  const paint = res => {
+    if (!root.contains(box)) return;                  // modal was replaced meanwhile
+    if (res.error) {
+      box.innerHTML = `<p class="qd-missing err">${ic('triangle-exclamation')} উত্তর আনা যায়নি — সার্ভার ত্রুটি। <button class="qd-retry" id="qd-retry">আবার চেষ্টা করুন</button></p>`;
+      const r = box.querySelector('#qd-retry');
+      if (r) r.onclick = () => { box.innerHTML = `<p class="qd-loading">${ic('spinner', 'fa-spin')} উত্তর আনা হচ্ছে…</p>`; DB.fetchAnswer(id, true).then(paint); };
+      return;
+    }
+    const bn = (res.answer_bn || '').trim();
+    const en = (res.answer_en || '').trim();
+    if (!bn && !en) {
+      box.innerHTML = `<p class="qd-missing">${ic('note-sticky')} এই প্রশ্নের উত্তর এখনো যোগ করা হয়নি।</p>`;
+      return;
+    }
+    box.innerHTML = `${bn ? `<div class="qd-ans-text">${answerHTML(bn)}</div>` : ''}
+      ${en ? `<div class="qd-ans-text qd-dim">${answerHTML(en)}</div>` : ''}`;
   };
+  const local = { answer_bn: q.answer_bn || null, answer_en: q.answer_en || null, error: null };
+  DB.fetchAnswer(id).then(res => paint(res.error && local.answer_bn ? local : res)).catch(() => paint(local));
+
+  /* ---- quiet actions ---- */
   root.querySelector('#d-star').onclick = async () => { await DB.toggleBookmark(id); refreshCounts(); openQuestion(id); render(); };
   root.querySelector('#d-paper').onclick = () => { toggleInPaper(id); openQuestion(id); };
   root.querySelector('#d-copy').onclick = () => copyText(formatQuestion(q));
@@ -295,8 +352,14 @@ function renderBank() {
     <div class="filters">
       <select class="input" id="f-subject"><option value="all">সব বিষয়</option>
         ${DB.store.subjects.map(s => `<option value="${esc(s.id)}" ${S.subjectId === s.id ? 'selected' : ''}>${esc(s.name_bn)}</option>`).join('')}</select>
-      <select class="input" id="f-type"><option value="all">সব ধরন</option>
-        ${Object.entries(TYPE).map(([k, v]) => `<option value="${k}" ${S.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+      <select class="input" id="f-type" title="প্রশ্নের ধরন">
+        <option value="all">সব ধরন (${num(qs().length)})</option>
+        ${Object.entries(TYPE).map(([k, v]) => {
+          const n = qs().filter(q => q.base_type === k && !q.is_extra).length;
+          const nx = qs().filter(q => q.base_type === k && q.is_extra).length;
+          return `<option value="${k}" ${S.type === k ? 'selected' : ''}>${v.label} (${num(n)})</option>` +
+                 (nx ? `<option value="extra:${k}" ${S.type === 'extra:' + k ? 'selected' : ''}>অতিরিক্ত ${v.label} (${num(nx)})</option>` : '');
+        }).join('')}</select>
       <select class="input" id="f-tier"><option value="all">সব গুরুত্ব</option>
         ${Object.entries(TIER).map(([k, v]) => `<option value="${k}" ${S.tier === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
       <select class="input" id="f-year"><option value="all">সব সাল</option>

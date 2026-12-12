@@ -223,7 +223,7 @@ function qmRow(r) {
       <div style="flex:1;min-width:0">
         <div class="row" style="gap:.4rem;margin-bottom:.35rem">
           <span class="badge ${r.status === 'published' ? 'green' : r.status === 'draft' ? 'gray' : 'gold'}">${r.status === 'published' ? 'প্রকাশিত' : r.status === 'draft' ? 'খসড়া' : 'পর্যালোচনা'}</span>
-          <span class="badge gray">${esc(TYPE[r.base_type]?.label || r.base_type)}</span>
+          <span class="badge gray">${esc(typeLabel(r))}</span>
           <span class="badge ${hasAnswer ? 'green' : 'gold'}">${hasAnswer ? ic('check') + ' উত্তর আছে' : ic('triangle-exclamation') + ' উত্তর বাকি'}</span>
           ${r.source !== 'bank' ? '<span class="badge">নিজস্ব</span>' : ''}
         </div>

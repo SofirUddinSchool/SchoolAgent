@@ -104,7 +104,22 @@ const DB = (() => {
     return { subjects: [...sMap.values()], chapters: [...cMap.values()] };
   }
 
+  /* A new build may ship a newer bundled bank (new ids, new answers, fixed
+     sections). The bundled copy in localStorage is keyed by build tag so an old
+     cache can never keep newer questions hidden. */
+  const BANK_TAG = 'bank-v6';
   async function loadBank() {
+    try {
+      const tag = localStorage.getItem('ms_bank_tag');
+      if (tag !== BANK_TAG) {
+        localStorage.removeItem('ms_questions');
+        localStorage.removeItem('ms_subjects');
+        localStorage.removeItem('ms_chapters');
+        store.questions = []; store.subjects = []; store.chapters = [];
+        localStorage.setItem('ms_bank_tag', BANK_TAG);
+      }
+    } catch {}
+
     /* 1) bundled bank (instant, offline-safe) */
     let bundled = [];
     try {
@@ -258,6 +273,35 @@ const DB = (() => {
     persist();
     await sync({ table: 'questions', action: 'delete', match: { id } });
   }
+  /* Fetch one question's answers straight from the backend — used by the detail
+     modal so what is shown is always the stored answer, never a local draft.
+     Resolves {answer_bn, answer_en, error}; on a failed read nothing is cached
+     and the caller can tell whether the backend actually had an answer. */
+  const answerCache = new Map();
+  async function fetchAnswer(id, force) {
+    const hit = answerCache.get(id);
+    if (hit && !force) return hit;
+    if (!sb) return { answer_bn: null, answer_en: null, error: null, offline: true };
+    try {
+      const { data, error } = await sb.from('questions').select('id,answer_bn,answer_en').eq('id', id).maybeSingle();
+      if (error) { remoteError = error; updateSyncBadge(); return { answer_bn: null, answer_en: null, error }; }
+      if (!data) return { answer_bn: null, answer_en: null, error: null };
+      const out = { answer_bn: data.answer_bn || null, answer_en: data.answer_en || null, error: null };
+      answerCache.set(id, out);
+      const i = store.questions.findIndex(x => x.id === id);   // keep local copy in step
+      if (i >= 0) {
+        store.questions[i].answer_bn = out.answer_bn || '';
+        store.questions[i].answer_en = out.answer_en || '';
+        persist();
+      }
+      return out;
+    } catch (e) {
+      remoteError = e; updateSyncBadge();
+      return { answer_bn: null, answer_en: null, error: e };
+    }
+  }
+  function forgetAnswer(id) { if (id) answerCache.delete(id); else answerCache.clear(); }
+
   async function upsertSubject(s) {
     const i = store.subjects.findIndex(x => x.id === s.id);
     if (i >= 0) store.subjects[i] = s; else store.subjects.push(s);
@@ -293,6 +337,7 @@ const DB = (() => {
   return {
     store, deviceId, isBookmarked, loadBank, loadUserData, flushQueue, updateSyncBadge,
     toggleBookmark, savePaper, deletePaper, logPractice, upsertQuestion, deleteQuestion,
+    fetchAnswer, forgetAnswer,
     upsertSubject, upsertChapter, seedBankNow,
     refreshBank: loadBank,          // re-pull from Supabase after admin edits
     saveLocal: persist,

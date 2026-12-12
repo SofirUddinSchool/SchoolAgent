@@ -43,7 +43,7 @@ function renderPractice() {
   <div class="progress mb"><i style="width:${Math.round(P.idx / P.queue.length * 100)}%"></i></div>
   <div class="card flashcard">
     <div class="row" style="justify-content:center">
-      <span class="badge gray">${esc(TYPE[q.base_type]?.label || q.base_type)}</span>
+      <span class="badge gray">${esc(typeLabel(q))}</span>
       <span class="stars ${TIER[q.importance_tier]?.cls}">${tierStars(q.importance_tier)}</span>
       ${(q.board_years || []).length ? `<span class="badge green">বোর্ড: ${q.board_years.map(num).join(', ')}</span>` : ''}
       ${m.count ? `<span class="badge">আগে ${num(m.count)} বার প্র্যাকটিস</span>` : ''}
@@ -51,7 +51,7 @@ function renderPractice() {
     <p class="q">${esc(q.question_bn)}</p>
     ${(q.alternatives || []).length ? `<div class="alt-box" style="text-align:left">${q.alternatives.map(a => `<div class="alt"><span class="badge gold">অথবা</span> ${esc(a.text)}</div>`).join('')}</div>` : ''}
     ${P.revealed
-      ? `<div style="text-align:left"><label class="f">উত্তর / নোট</label><p>${esc(q.answer_bn || 'উত্তর এখনো যোগ করা হয়নি — বিস্তারিত থেকে যোগ করুন।')}</p></div>
+      ? `<div style="text-align:left" class="p-answer"><p class="qd-ans-text">${q.answer_bn ? answerHTML(q.answer_bn) : 'উত্তর এখনো যোগ করা হয়নি।'}</p></div>
          <div class="grade-row">
            <button class="btn danger" data-grade="again">${GLYPH.again} আবার</button>
            <button class="btn" data-grade="good">${GLYPH.good} ভালো</button>
@@ -137,7 +137,7 @@ function renderBuilder() {
       <div class="grid" style="gap:.5rem">
         ${P.items.map((it, i) => { const q = qById(it.qid); if (!q) return '';
           return `<div class="paper-item"><span class="ord">${num(i + 1)}</span>
-            <span class="txt">${esc(q.question_bn)}<span class="tiny muted"> · ${esc(TYPE[q.base_type]?.label || '')}</span></span>
+            <span class="txt">${esc(q.question_bn)}<span class="tiny muted"> · ${esc(typeLabel(q))}</span></span>
             <span class="mv">
               <input class="marks" type="number" min="0" value="${it.marks}" data-marks="${i}" title="নম্বর">
               <span class="row"><button class="icon-btn" data-up="${i}" title="উপরে" aria-label="উপরে">${GLYPH.up}</button><button class="icon-btn" data-dn="${i}" title="নিচে" aria-label="নিচে">${GLYPH.down}</button><button class="icon-btn" data-rm="${i}" title="সরান" aria-label="সরান">${GLYPH.cross}</button></span>
@@ -306,7 +306,8 @@ function renderCreate() {
       <label class="f">ধরন</label><select class="input" id="c-type">${Object.entries(TYPE).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
       <label class="f">প্রশ্ন (বাংলা) *</label><textarea class="input" id="c-qbn" placeholder="প্রশ্ন লিখুন…"></textarea>
       <label class="f">প্রশ্ন (English)</label><textarea class="input" id="c-qen" placeholder="English question (optional)"></textarea>
-      <label class="f">উত্তর / নোট</label><textarea class="input" id="c-ans" placeholder="উত্তর লিখুন…"></textarea>
+      <label class="f">উত্তর / নোট <span class="tiny muted">(ঐচ্ছিক — পরে উত্তর আপলোড পেজ থেকেও দেওয়া যাবে)</span></label>
+      <textarea class="input" id="c-ans" placeholder="উত্তর লিখুন…"></textarea>
       <label class="f">বিকল্প (অথবা) — প্রতি লাইনে একটি</label><textarea class="input" id="c-alts" placeholder="বিকল্প ১&#10;বিকল্প ২"></textarea>
       <label class="f">বোর্ড সাল (কমা দিয়ে, যেমন 2023, 2024)</label><input class="input" id="c-years" placeholder="2023, 2024">
       <label class="f">ট্যাগ (কমা দিয়ে)</label><input class="input" id="c-tags" placeholder="iot, sensor">

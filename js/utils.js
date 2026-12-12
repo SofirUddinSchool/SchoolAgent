@@ -45,14 +45,67 @@ const TIER = {
   high:   { label: 'গুরুত্বপূর্ণ',     stars: 2, cls: 'tier-high' },
   normal: { label: 'সাধারণ',          stars: 1, cls: 'tier-normal' },
 };
+/* Question types — one place, used by bank filters, sorting, cards, the
+   detail modal, the paper builder, the teacher editor and CSV export.
+   `label` is what the UI shows; `section` is the human-readable section name
+   used in data/questions.json (the extra variants carry the অতিরিক্ত prefix,
+   which is kept separate through the question's `is_extra` flag).
+   `order` fixes the pedagogical order: অতি সংক্ষিপ্ত → সংক্ষিপ্ত → রচনামূলক →
+   ব্যবহারিক, with the অতিরিক্ত variant of each type right after it. */
 const TYPE = {
-  very_short: { label: 'অতি সংক্ষিপ্ত', short: 'অতি সংক্ষিপ্ত', marks: 1 },
-  short:      { label: 'সংক্ষিপ্ত',     short: 'সংক্ষিপ্ত',     marks: 3 },
-  broad:      { label: 'রচনামূলক',     short: 'রচনামূলক',     marks: 5 },
-  practical:  { label: 'ব্যবহারিক',    short: 'ব্যবহারিক',    marks: 10 },
-  mcq:        { label: 'নৈর্ব্যক্তিক (MCQ)', short: 'MCQ',    marks: 1 },
+  very_short: { label: 'অতি সংক্ষিপ্ত', short: 'অতি সংক্ষিপ্ত', marks: 1,  order: 1,
+                section: 'অতি সংক্ষিপ্ত প্রশ্নোত্তর', extraSection: 'অতিরিক্ত অতি সংক্ষিপ্ত প্রশ্নোত্তর' },
+  short:      { label: 'সংক্ষিপ্ত',     short: 'সংক্ষিপ্ত',     marks: 3,  order: 3,
+                section: 'সংক্ষিপ্ত প্রশ্নোত্তর', extraSection: 'অতিরিক্ত সংক্ষিপ্ত প্রশ্নোত্তর' },
+  broad:      { label: 'রচনামূলক',     short: 'রচনামূলক',     marks: 5,  order: 5,
+                section: 'রচনামূলক প্রশ্নোত্তর', extraSection: 'অতিরিক্ত রচনামূলক প্রশ্নোত্তর' },
+  practical:  { label: 'ব্যবহারিক (Practical)', short: 'ব্যবহারিক', marks: 10, order: 7,
+                section: 'ব্যবহারিক (Practical)', extraSection: 'অতিরিক্ত ব্যবহারিক (Practical)' },
+  mcq:        { label: 'নৈর্ব্যক্তিক (MCQ)', short: 'MCQ',    marks: 1, order: 9,
+                section: 'নৈর্ব্যক্তিক প্রশ্নোত্তর', extraSection: 'অতিরিক্ত নৈর্ব্যক্তিক প্রশ্নোত্তর' },
 };
+/* sort weight: type order first, then base questions before the অতিরিক্ত ones */
+const typeRank = q => (TYPE[q?.base_type]?.order ?? 99) + (q?.is_extra ? 1 : 0);
+/* label with the অতিরিক্ত prefix when the row is an extra question */
+const typeLabel = q => q ? `${q.is_extra ? 'অতিরিক্ত ' : ''}${TYPE[q.base_type]?.label || q.base_type || ''}`.trim() : '';
+const typeShort = q => q ? `${q.is_extra ? 'অতিরিক্ত ' : ''}${TYPE[q.base_type]?.short || q.base_type || ''}`.trim() : '';
 const GRADES = { again: { label: 'আবার', score: 0 }, good: { label: 'ভালো', score: 1 }, easy: { label: 'সহজ', score: 2 } };
+
+/* Mekholi has no glyphs for box-drawing or arrow characters, so answer text
+   from the bank would show tofu boxes. Swap the handful that appear in the data
+   for plain ASCII; wrapped in <code> by answerHTML() so nothing else changes. */
+const GLYPH_FIX = { '\u2500': '-', '\u2502': '|', '\u253c': '+', '\u251c': '+', '\u2514': '+',
+                    '\u25c0': '<', '\u25b6': '>', '\u2794': '->', '\u27f6': '->', '\u2192': '->',
+                    '\u2190': '<-', '\u2022': '-' };
+function fixGlyphs(s) {
+  return String(s ?? '').replace(/[\u2500-\u257f\u2190-\u21ff\u2794\u27f6\u25c0\u25b6\u2022]/g,
+    m => GLYPH_FIX[m] ?? '-');
+}
+/* Answer text → safe HTML for the reading view. Lines stay lines, ``` fenced
+   blocks and `inline code` become real code, and glyphs Mekholi cannot draw are
+   swapped for ASCII so nothing renders as a tofu box. */
+function answerHTML(text) {
+  const lines = fixGlyphs(text).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+$/, ''));
+  const out = [];            // { html } for text lines, { block } for code blocks
+  let fence = null, buf = [];
+  const flushText = () => { if (buf.length) { out.push({ html: buf.join('<br>') }); buf = []; } };
+  for (const line of lines) {
+    if (/^```\s*[a-z0-9+#-]*\s*$/i.test(line.trim())) {
+      if (fence === null) { flushText(); fence = []; }
+      else { out.push({ block: `<pre><code>${esc(fence.join('\n'))}</code></pre>` }); fence = null; }
+      continue;
+    }
+    if (fence !== null) fence.push(line);
+    else buf.push(esc(line).replace(/`([^`\n]+)`/g, '<code>$1</code>'));
+  }
+  if (fence !== null && fence.length) out.push({ block: `<pre><code>${esc(fence.join('\n'))}</code></pre>` });
+  flushText();
+  return out.map(o => o.block || o.html).join('<br>')
+    .replace(/^(<br>)+|(<br>)+$/g, '')            // no dangling breaks at the edges
+    .replace(/<br>(<pre>)/g, '$1')
+    .replace(/(<\/pre>)<br>/g, '$1')
+    .replace(/(<br>){3,}/g, '<br><br>');
+}
 
 /* Expand a Bangla/English query into search terms (handles ১↔1, etc.) */
 function searchTerms(q) {
@@ -66,7 +119,8 @@ function searchTerms(q) {
 function matchesSearch(qObj, terms) {
   if (!terms.length) return true;
   const hay = [qObj.question_bn, qObj.question_en, qObj.answer_bn, qObj.answer_en,
-               qObj.section, qObj.chapter_title, qObj.subject_name,
+               qObj.section, TYPE[qObj.base_type]?.label, typeLabel(qObj),
+               qObj.chapter_title, qObj.subject_name,
                ...(qObj.topic_tags || []),
                ...(qObj.alternatives || []).map(a => a.text)].join(' ').toLowerCase();
   return terms.some(t => hay.includes(t));

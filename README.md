@@ -59,8 +59,7 @@ a per-subject answer-progress bar, and the question manager:
 ### Bulk answer upload (CSV / JSON)
 
 `শিক্ষক এরিয়া → উত্তর আপলোড` takes a spreadsheet and fills answers in one go.
-**Download the template** (it has every question with an empty `answer_bn`
-column), fill it, drag it back.
+**Download the template** (it includes the current questions, their type, and an `answer_bn` column), fill in the answers, and drag it back.
 
 Accepted columns — names are matched case-insensitively, extra columns are ignored:
 
@@ -71,6 +70,7 @@ Accepted columns — names are matched case-insensitively, extra columns are ign
 | `answer_en` | `english_answer` | English answer |
 | `q_no` + `subject_id` | `subject`, `বিষয়` | fallback when there is no `id` |
 | `question_bn` | `question`, `প্রশ্ন` | fallback: matches on question text |
+| `question_type` | `base_type`, `type`, `প্রশ্নের ধরন`, `ধরন` | optional: validates the match and disambiguates fallback matches; does not edit the question type |
 
 JSON accepts `[{...}]`, `{"answers":[...]}` or an id→answer map `{"t1-q-1":"…"}`.
 CSV handles quotes, embedded commas and newlines, CRLF, a BOM, and detects

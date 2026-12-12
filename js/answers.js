@@ -69,6 +69,7 @@ const COL = {
   answer_bn: ['answer_bn', 'answer', 'উত্তর', 'answer_bangla', 'bangla_answer', 'ans'],
   answer_en: ['answer_en', 'english_answer', 'answer_english', 'ans_en'],
   question_bn: ['question_bn', 'question', 'প্রশ্ন', 'question_bangla'],
+  question_type: ['question_type', 'base_type', 'type', 'প্রশ্নের ধরন', 'ধরন'],
   subject_id: ['subject_id', 'subject', 'বিষয়', 'trade_id'],
   chapter_id: ['chapter_id', 'chapter', 'অধ্যায়', 'chapter_num'],
 };
@@ -81,43 +82,67 @@ function pickCol(obj, keys) {
   return '';
 }
 
-/* Turn parsed rows into {row, question, answer_bn, answer_en, reason} */
+/* A type is optional. A plain base type permits both ordinary and extra
+   questions; an extra-prefixed type explicitly selects the extra variant. */
+function answerTypeFilter(value) {
+  const raw = String(value || '').trim().toLocaleLowerCase();
+  if (!raw) return null;
+  const normal = raw.replace(/\s+/g, ' ');
+  for (const [key, meta] of Object.entries(TYPE)) {
+    const names = [key, meta.label, meta.short, meta.section].filter(Boolean).map(x => x.toLocaleLowerCase());
+    if (names.includes(normal)) return q => q.base_type === key;
+    const extraNames = [`extra:${key}`, `অতিরিক্ত ${meta.label}`, `অতিরিক্ত ${meta.short}`, meta.extraSection]
+      .filter(Boolean).map(x => x.toLocaleLowerCase());
+    if (extraNames.includes(normal)) return q => q.base_type === key && q.is_extra;
+  }
+  return false;
+}
+
+/* Turn parsed rows into {row, question, answer_bn, answer_en, reason}.
+   When a type is supplied it narrows fallback matching and validates IDs;
+   it is never sent to the answer-only RPC as an editable question field. */
 function matchAnswerRows(rows) {
-  const byId = new Map(qs().map(q => [q.id, q]));
-  const byQNo = new Map();
-  qs().forEach(q => {
-    const k = `${q.subject_id}|${q.chapter_num}|${q.q_no}`;
-    if (!byQNo.has(k)) byQNo.set(k, q);
-  });
+  const questions = qs();
+  const byId = new Map(questions.map(q => [String(q.id), q]));
+  const textKey = value => String(value || '').trim();
 
   return rows.map((r, i) => {
     const id = pickCol(r, COL.id);
     const answer_bn = pickCol(r, COL.answer_bn);
     const answer_en = pickCol(r, COL.answer_en);
-    let q = id ? byId.get(id) : null;
-
-    if (!q) {
-      /* try to locate by question text, then subject+chapter+number */
-      const qtext = pickCol(r, COL.question_bn);
-      if (qtext) q = qs().find(x => x.question_bn.trim() === qtext || x.question_bn.trim().startsWith(qtext.slice(0, 40)));
-    }
-    if (!q) {
-      const no = pickCol(r, COL.q_no);
-      const subj = pickCol(r, COL.subject_id);
-      const chapNum = pickCol(r, COL.chapter_id);
-      if (no && subj) {
-        const subjId = DB.store.subjects.find(s => s.id === subj || s.name_bn === subj || s.name_en === subj)?.id || subj;
-        const cands = qs().filter(x => x.subject_id === subjId && String(x.q_no) === String(no) &&
-          (!chapNum || String(x.chapter_num) === String(chapNum)));
-        if (cands.length === 1) q = cands[0];
-      }
-    }
-
+    const typeValue = pickCol(r, COL.question_type);
+    const typeFilter = answerTypeFilter(typeValue);
+    let q = null;
     let reason = '';
-    if (!q) reason = id ? 'প্রশ্ন পাওয়া যায়নি' : 'প্রশ্ন শনাক্ত করা যায়নি';
-    else if (!answer_bn && !answer_en) reason = 'উত্তরে কিছু নেই';
-    else if (q.answer_bn && q.answer_bn.trim() && !T.overwrite) reason = 'আগে থেকেই উত্তর আছে';
 
+    if (typeValue && !typeFilter) reason = 'প্রশ্নের ধরন বোঝা যায়নি';
+    else if (id) {
+      q = byId.get(id) || null;
+      if (!q) reason = 'প্রশ্ন পাওয়া যায়নি';
+      else if (typeFilter && !typeFilter(q)) reason = 'প্রশ্নের ধরন মিলছে না';
+    } else {
+      let candidates = typeFilter ? questions.filter(typeFilter) : questions.slice();
+      const subj = pickCol(r, COL.subject_id);
+      const chapter = pickCol(r, COL.chapter_id);
+      const no = pickCol(r, COL.q_no);
+      if (subj) {
+        const subjId = DB.store.subjects.find(s => s.id === subj || s.name_bn === subj || s.name_en === subj)?.id || subj;
+        candidates = candidates.filter(x => x.subject_id === subjId);
+      }
+      if (chapter) candidates = candidates.filter(x => [x.chapter_id, x.chapter_num, x.chapter_title].some(value => textKey(value) === chapter));
+      if (no) candidates = candidates.filter(x => String(x.q_no) === no);
+      const qtext = pickCol(r, COL.question_bn);
+      if (qtext) {
+        const exact = candidates.filter(x => textKey(x.question_bn) === qtext);
+        candidates = exact.length ? exact : candidates.filter(x => textKey(x.question_bn).startsWith(qtext.slice(0, 40)));
+      } else if (!(subj && no)) candidates = [];
+      if (candidates.length === 1) q = candidates[0];
+      else if (candidates.length > 1) reason = 'একাধিক প্রশ্ন মিলে গেছে — id দিন';
+    }
+
+    if (!reason && !q) reason = 'প্রশ্ন শনাক্ত করা যায়নি';
+    else if (!reason && !answer_bn && !answer_en) reason = 'উত্তরে কিছু নেই';
+    else if (!reason && q.answer_bn && q.answer_bn.trim() && !T.overwrite) reason = 'আগে থেকেই উত্তর আছে';
     return { index: i + 1, row: r, question: q || null, answer_bn, answer_en, reason };
   });
 }
@@ -189,8 +214,10 @@ function renderAnswerUpload() {
             <tr><td><b>answer_en</b></td><td class="muted">english_answer</td></tr>
             <tr><td><b>q_no</b> + <b>subject_id</b></td><td class="muted">id না থাকলে এটি দিয়ে মেলানো হয়</td></tr>
             <tr><td><b>question_bn</b></td><td class="muted">id না থাকলে প্রশ্নের লেখা দিয়ে মেলানো হয়</td></tr>
+            <tr><td><b>question_type</b></td><td class="muted">প্রশ্নের ধরন, base_type, type, ধরন — ঐচ্ছিক</td></tr>
           </tbody>
         </table>
+        <p class="small muted">প্রশ্নের ধরনে অতি সংক্ষিপ্ত, সংক্ষিপ্ত, রচনামূলক, ব্যবহারিক (Practical), নৈর্ব্যক্তিক (MCQ) বা অতিরিক্ত ধরন লিখুন। ধরন প্রশ্ন শনাক্ত করতে সাহায্য করে; প্রশ্নের ধরন পরিবর্তন করে না। পুরোনো ফাইলেও কাজ করবে।</p>
         <p class="small muted">JSON: <code>[]</code> অ্যারে, <code>{"answers":[…]}</code> অথবা <code>{"t1-q-1":"উত্তর"}</code>।</p>
         <label class="row" style="gap:.5rem;margin-top:.6rem">
           <input type="checkbox" id="au-overwrite"> <span class="small">আগের উত্তর থাকলেও ওভাররাইট করুন</span>
@@ -268,11 +295,12 @@ function paintAnswerPreview(matched) {
     </div>
     <div class="table-wrap mt">
       <table class="table">
-        <thead><tr><th>#</th><th>প্রশ্ন</th><th>উত্তর</th><th>অবস্থা</th></tr></thead>
+        <thead><tr><th>#</th><th>প্রশ্ন</th><th>ধরন</th><th>উত্তর</th><th>অবস্থা</th></tr></thead>
         <tbody>${matched.slice(0, 200).map(r => `
           <tr class="${r.question && !r.reason ? '' : 'muted'}">
             <td>${num(r.index)}</td>
             <td>${r.question ? esc(r.question.question_bn.slice(0, 70)) : `<span class="tiny">${esc(pickCol(r.row, COL.id) || '—')}</span>`}</td>
+            <td>${esc(r.question ? typeLabel(r.question) : pickCol(r.row, COL.question_type) || '—')}</td>
             <td>${esc((r.answer_bn || r.answer_en || '').slice(0, 60))}${(r.answer_bn || '').length > 60 ? '…' : ''}</td>
             <td>${r.reason ? `<span class="badge gold">${esc(r.reason)}</span>` : '<span class="badge green">প্রস্তুত</span>'}</td>
           </tr>`).join('')}</tbody>
@@ -323,15 +351,16 @@ async function doUploadAnswers(matched, btn) {
 /* A ready-to-fill sheet with the current questions, so teachers just add
    answers in the answer_bn column and upload it back. */
 function downloadAnswerTemplate() {
-  const rows = qs().slice(0, 727).map(q => ({
+  const rows = qs().map(q => ({
     id: q.id,
     subject: subj(q.subject_id)?.name_bn || q.subject_id,
     chapter: q.chapter_title || '',
     q_no: q.q_no,
+    question_type: typeLabel(q),
     question_bn: q.question_bn,
     answer_bn: q.answer_bn || '',
   }));
-  download('answers-template.csv', toCSV(rows, ['id', 'subject', 'chapter', 'q_no', 'question_bn', 'answer_bn']), 'text/csv;charset=utf-8');
+  download('answers-template.csv', toCSV(rows, ['id', 'subject', 'chapter', 'q_no', 'question_type', 'question_bn', 'answer_bn']), 'text/csv;charset=utf-8');
   toast('টেমপ্লেট ডাউনলোড হয়েছে — answer_bn কলাম পূরণ করে আপলোড করুন', 'ok');
 }
 

@@ -34,6 +34,18 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;        // Supabase / fonts / CDN: straight to network
   if (url.pathname.includes('/rest/v1') || url.pathname.includes('/auth/v1')) return;
 
+  /* Navigations: network first so a new deploy is picked up immediately, cache
+     only as the offline fallback. Static assets: cache first, then network. */
+  const isDoc = req.mode === 'navigate' || (req.destination === 'document');
+  if (isDoc) {
+    e.respondWith(
+      fetch(req).then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }

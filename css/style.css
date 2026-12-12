@@ -374,3 +374,15 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
   .qd-answer{padding:.8rem .85rem}
   .qd-ans-text{line-height:1.85}
 }
+
+/* ---------- answer upload: replace policy ---------- */
+.replace-box{margin-top:.9rem;padding:.8rem .9rem;border:1px solid var(--line);border-radius:10px;background:var(--bg-2)}
+.replace-h{margin:0 0 .6rem;font-size:.85rem;font-weight:700;color:var(--ink-2)}
+.replace-modes{display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.replace-opt{display:flex;gap:.5rem;align-items:flex-start;padding:.55rem .65rem;border:1px solid var(--line);
+  border-radius:8px;background:var(--card);cursor:pointer;transition:.15s;font-size:.82rem;line-height:1.45}
+.replace-opt:hover{border-color:var(--brand)}
+.replace-opt.on{border-color:var(--brand);background:var(--brand-soft)}
+.replace-opt input{margin-top:.2rem;flex:none;accent-color:var(--brand)}
+.replace-opt b{display:block;font-weight:700}
+.replace-opt .tiny{display:block;margin-top:.15rem}

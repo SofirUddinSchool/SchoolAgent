@@ -22,7 +22,7 @@ papers, and get board-question intelligence — all backed by **Supabase**.
 | **Platform** | Dark/light mode, Bangla/English numerals, offline-first (PWA), top progress bar + skeleton screens |
 | **Auth** | Supabase email/password sign-in, roles (admin / teacher / student), account page |
 | **Dashboard** | Question + answer management with progress tracking, filters, inline answer writing, full editor |
-| **Answer upload** | Bulk-fill answers from **CSV or JSON**: drop a file, preview the match, confirm — one round trip per 100 rows |
+| **Answer upload** | Bulk-fill answers from **CSV or JSON**: drop a file, preview the match, confirm — one round trip per 100 rows. When a question already has an answer, choose **শুধু খালি পূরণ / সব প্রতিস্থাপন / বেছে নেওয়া সারি প্রতিস্থাপন**; the preview shows old vs. new side by side before anything is written |
 | **Lesson plans** | Objectives, materials, timed stages, bank questions per stage, status, print/PDF |
 | **Class tools** | Weekly routine grid, attendance, marks sheets, notice board |
 

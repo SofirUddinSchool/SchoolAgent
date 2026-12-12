@@ -415,3 +415,6 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 .answer-loader{display:inline-block;flex:0 0 auto;width:1.45rem;height:1.45rem;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:answer-loader-spin .8s linear infinite}
 @keyframes answer-loader-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.answer-loader{animation:none;border-right-color:var(--brand)}}
+
+/* Related-question years remain secondary to the question text. */
+.qd-more-years{display:inline-block;margin-inline-start:.45rem;color:var(--ink-2);font-size:.78em;white-space:normal}

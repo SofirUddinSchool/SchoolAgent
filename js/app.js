@@ -207,7 +207,7 @@ function openQuestion(id) {
 
     ${related.length ? `<div class="qd-more">
       <p class="qd-more-h">একই অধ্যায়ের আরও প্রশ্ন</p>
-      ${related.map(s => `<button class="qd-more-i" data-sim="${esc(s.id)}">${esc(s.question_bn)}</button>`).join('')}
+      ${related.map(s => `<button class="qd-more-i" data-sim="${esc(s.id)}"><span>${esc(s.question_bn)}</span>${Array.isArray(s.board_years) && s.board_years.length ? `<span class="qd-more-years">বোর্ড: ${s.board_years.map(year => esc(num(year))).join(', ')}</span>` : ''}</button>`).join('')}
     </div>` : ''}
   </div></div>`;
 

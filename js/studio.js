@@ -307,7 +307,8 @@ function renderCreate() {
       <label class="f">প্রশ্ন (বাংলা) *</label><textarea class="input" id="c-qbn" placeholder="প্রশ্ন লিখুন…"></textarea>
       <label class="f">প্রশ্ন (English)</label><textarea class="input" id="c-qen" placeholder="English question (optional)"></textarea>
       <label class="f">উত্তর / নোট <span class="tiny muted">(ঐচ্ছিক — পরে উত্তর আপলোড পেজ থেকেও দেওয়া যাবে)</span></label>
-      <textarea class="input" id="c-ans" placeholder="উত্তর লিখুন…"></textarea>
+      <div id="c-ans-host" class="rt-host"></div>
+      <textarea class="input" id="c-ans" placeholder="উত্তর লিখুন…" hidden></textarea>
       <label class="f">বিকল্প (অথবা) — প্রতি লাইনে একটি</label><textarea class="input" id="c-alts" placeholder="বিকল্প ১&#10;বিকল্প ২"></textarea>
       <label class="f">বোর্ড সাল (কমা দিয়ে, যেমন 2023, 2024)</label><input class="input" id="c-years" placeholder="2023, 2024">
       <label class="f">ট্যাগ (কমা দিয়ে)</label><input class="input" id="c-tags" placeholder="iot, sensor">
@@ -345,6 +346,16 @@ function renderCreate() {
   };
   fillChapters();
   $('#c-subject').onchange = fillChapters;
+  /* rich-text answer box; the textarea stays as the fallback */
+  let getCreateAnswer = () => $('#c-ans').value.trim();
+  mountAnswerEditor('c-ans-host', {
+    value: '',
+    placeholder: 'উত্তর লিখুন… (ছবি, তালিকা, টেবিল যোগ করা যাবে)',
+    height: 220,
+  }).then(get => {
+    if (!get) { $('#c-ans').hidden = false; return; }
+    getCreateAnswer = () => { const html = get(); return html == null ? $('#c-ans').value.trim() : html; };
+  });
   $('#c-save').onclick = async () => {
     const qbn = $('#c-qbn').value.trim();
     if (!qbn) { toast('প্রশ্ন লিখুন', 'err'); return; }
@@ -355,7 +366,8 @@ function renderCreate() {
       chapter_num: chap($('#c-chapter').value)?.chapter_num || 1,
       section: 'আমার প্রশ্ন', base_type: $('#c-type').value, is_extra: false,
       q_no: qs().filter(x => x.subject_id === $('#c-subject').value).length + 1,
-      question_bn: qbn, question_en: $('#c-qen').value.trim(), answer_bn: $('#c-ans').value.trim(), answer_en: '',
+      question_bn: qbn, question_en: $('#c-qen').value.trim(),
+      answer_bn: (a => a ? answerHTML(a) : '')(getCreateAnswer()), answer_en: '',
       alternatives: alts, board_years: yearsArr, board_count: yearsArr.length,
       importance_score: yearsArr.length * 30, importance_tier: yearsArr.length >= 2 ? 'top' : yearsArr.length === 1 ? 'high' : 'normal',
       topic_tags: $('#c-tags').value.split(',').map(x => x.trim()).filter(Boolean),

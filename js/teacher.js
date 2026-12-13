@@ -186,6 +186,7 @@ async function loadQuestionPage() {
   const f = T.q;
   const box = $('#qm-list');
   if (!box) return;
+  RICH_EDITOR.destroyAll();          // the list (and its editors) is about to be replaced
   box.innerHTML = `<div class="card skl-card">${Array.from({ length: 4 }, () => SKELETON.card()).join('')}</div>`;
   const done = LOADER.start('প্রশ্ন আনা হচ্ছে…');
   try {
@@ -238,7 +239,8 @@ function qmRow(r) {
       </div>
     </div>
     ${r.answer_bn === null || !hasAnswer ? `<div class="quick-answer mt">
-        <textarea class="input" rows="2" placeholder="এখানে উত্তর লিখে Ctrl+Enter চাপুন…" data-qa="${esc(r.id)}"></textarea>
+        <div class="rt-host" id="qa-host-${esc(r.id)}"></div>
+        <textarea class="input" rows="2" placeholder="এখানে উত্তর লিখে Ctrl+Enter চাপুন…" data-qa="${esc(r.id)}" hidden></textarea>
         <div class="row-end"><button class="btn sm primary" data-act="save-answer">${ic('floppy-disk')} উত্তর সংরক্ষণ</button></div>
       </div>` : ''}
   </article>`;
@@ -252,9 +254,22 @@ function bindQuestionRows() {
     const save = row.querySelector('[data-act="save-answer"]');
     const ta = row.querySelector('[data-qa]');
     if (save && ta) {
+      /* the quick box is a rich-text editor too; the textarea is the fallback */
+      let getHtml = () => ta.value.trim();
+      const hostId = `qa-host-${id}`;
+      mountAnswerEditor(hostId, {
+        value: '',
+        placeholder: 'এখানে উত্তর লিখুন… (ছবি, তালিকা, টেবিল যোগ করা যাবে)',
+        height: 180,
+      }).then(get => {
+        if (!get) { ta.hidden = false; return; }
+        ta.hidden = true;
+        getHtml = () => { const html = get(); return html == null ? ta.value.trim() : html; };
+      });
       const doSave = async () => {
-        const val = ta.value.trim();
-        if (!val) return toast('উত্তর লিখুন', 'err');
+        const raw = getHtml();
+        if (!raw) return toast('উত্তর লিখুন', 'err');
+        const val = answerHTML(raw);
         const done = LOADER.start('সংরক্ষণ হচ্ছে…');
         try {
           const { error } = await sbq('questions').update({
@@ -309,8 +324,9 @@ async function openQuestionEditor(id) {
     <label class="f">প্রশ্ন (English)</label>
     <textarea class="input" id="e-qen" rows="2">${esc(row.question_en || '')}</textarea>
 
-    <label class="f">উত্তর (বাংলা)</label>
-    <textarea class="input" id="e-abn" rows="4" placeholder="উত্তর লিখুন…">${esc(row.answer_bn || '')}</textarea>
+    <label class="f">উত্তর (বাংলা) ${IMAGE_HOST.enabled() ? `<span class="tiny muted">${ic('image')} ছবি যোগ করা যাবে</span>` : ''}</label>
+    <div id="e-abn-host" class="rt-host"></div>
+    <textarea class="input" id="e-abn" rows="4" placeholder="উত্তর লিখুন…" hidden>${esc(row.answer_bn || '')}</textarea>
     <label class="f">উত্তর (English)</label>
     <textarea class="input" id="e-aen" rows="2">${esc(row.answer_en || '')}</textarea>
 
@@ -330,7 +346,23 @@ async function openQuestionEditor(id) {
   </div></div>`;
 
   const root = $('#modal-root');
-  const close = () => root.innerHTML = '';
+  /* The answer box is a rich-text editor. Keep the textarea in the DOM as the
+     fallback: getAnswer() reads the editor when it mounted, the textarea
+     otherwise, and saving never depends on the editor being available. */
+  let getAnswer = () => $('#e-abn').value.trim();
+  mountAnswerEditor('e-abn-host', {
+    value: row.answer_bn || '',
+    placeholder: 'উত্তর লিখুন… (ছবি, তালিকা, টেবিল যোগ করা যাবে)',
+    height: 260,
+  }).then(get => {
+    if (!get) return;                       // fallback: the textarea stays visible
+    $('#e-abn').hidden = true;
+    getAnswer = () => {
+      const html = get();                   // '' when the editor is empty
+      return html == null ? $('#e-abn').value.trim() : html;
+    };
+  });
+  const close = () => { RICH_EDITOR.destroy('e-abn-host'); root.innerHTML = ''; };
   const fillChapters = () => {
     const sid = $('#e-subject').value;
     $('#e-chapter').innerHTML = DB.store.chapters.filter(c => c.subject_id === sid)
@@ -356,7 +388,7 @@ async function openQuestionEditor(id) {
       status: $('#e-status').value,
       question_bn: qbn,
       question_en: $('#e-qen').value.trim() || null,
-      answer_bn: $('#e-abn').value.trim() || null,
+      answer_bn: (a => a ? answerHTML(a) : null)(getAnswer()),
       answer_en: $('#e-aen').value.trim() || null,
       board_years: years, board_count: years.length,
       importance_tier: $('#e-tier').value,

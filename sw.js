@@ -1,10 +1,12 @@
 /* My School — offline service worker
    Precaches the app shell; never caches API traffic (Supabase). */
-const CACHE = 'my-school-v10';
+const CACHE = 'my-school-v11';
 const SHELL = [
   './', './index.html', './css/icons.css', './css/style.css',
   './js/config.js', './js/utils.js', './js/icons.js', './js/auth.js', './js/loading.js',
   './js/db.js', './js/app.js', './js/studio.js', './js/auth-ui.js', './js/teacher.js', './js/answers.js',
+  './js/images.js', './js/editor.js',
+  './vendor/visual-weaver/visual-weaver.css', './vendor/visual-weaver/visual-weaver.umd.js',
   './data/questions.json', './manifest.json',
   './assets/icon-192.png', './assets/icon-512.png',
   './assets/fonts/Mekholi-Regular.woff2', './assets/fonts/Mekholi-SemiBold.woff2',

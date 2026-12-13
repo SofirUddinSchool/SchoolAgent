@@ -96,7 +96,7 @@ const ANSWER_TAGS = new Set(['p', 'br', 'hr', 'b', 'strong', 'i', 'em', 'u', 's'
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'ul', 'ol', 'li', 'dl', 'dt', 'dd',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
-  'blockquote', 'q', 'cite', 'abbr', 'figure', 'figcaption']);
+  'blockquote', 'q', 'cite', 'abbr', 'figure', 'figcaption', 'img', 'a']);
 /* attributes kept per tag; `style` is filtered separately */
 const ANSWER_ATTRS = {
   '*': ['style', 'dir', 'lang', 'title', 'class'],
@@ -106,8 +106,11 @@ const ANSWER_ATTRS = {
   col: ['span', 'width'], colgroup: ['span', 'width'],
   ol: ['start', 'type', 'reversed'], ul: ['type'], li: ['value'],
   span: ['class'], div: ['class', 'align'], p: ['align'],
+  img: ['src', 'alt', 'width', 'height', 'loading'],
+  a: ['href', 'title'],
+  figure: ['class'],
 };
-const ANSWER_STYLE_OK = /^(text-align|text-decoration|font-weight|font-style|padding|padding-(top|right|bottom|left)|margin|margin-(top|right|bottom|left)|border|border-(top|right|bottom|left|collapse|width|style|color)|background|background-color|color|width|height|max-width|min-width|vertical-align|white-space|line-height|font-size|list-style(-type)?|direction)$/i;
+const ANSWER_STYLE_OK = /^(text-align|text-decoration|font-weight|font-style|padding|padding-(top|right|bottom|left)|margin|margin-(top|right|bottom|left)|border|border-(top|right|bottom|left|collapse|width|style|color)|background|background-color|color|width|height|max-width|min-width|min-height|vertical-align|white-space|line-height|font-size|font-family|list-style(-type)?|direction|text-indent|letter-spacing|float|display)$/i;
 
 /* Keep only declarations on the allow-list; drop url(), expression() etc. */
 function safeStyle(css) {
@@ -120,6 +123,20 @@ function safeStyle(css) {
     if (/url\s*\(|expression\s*\(|javascript:|@import|<|>/i.test(val)) return '';
     return `${prop}: ${val}`;
   }).filter(Boolean).join('; ');
+}
+
+/* https-only image URLs (imgbb returns https://i.ibb.co/...) */
+function safeImageUrl(raw) {
+  const v = String(raw || '').trim();
+  if (/^https:\/\/[^\s"']+$/i.test(v)) return v;
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(v)) return v;
+  return '';
+}
+/* links: http(s), mailto, tel or an in-page anchor */
+function safeLinkUrl(raw) {
+  const v = String(raw || '').trim();
+  if (/^(https?:\/\/|mailto:|tel:|#)/i.test(v)) return v;
+  return '';
 }
 
 /* Clean one parsed node into a DOM node we are happy to insert. */
@@ -145,8 +162,31 @@ function sanitizeAnswerNode(node, doc) {
         if (css) el.setAttribute('style', css);
         continue;
       }
-      if (/^(href|src)$/.test(name)) continue;                             // no links/media
+      /* images may only point at https (imgbb and friends); links only at
+         http(s)/mailto/tel/# — nothing that can run as code. */
+      if (name === 'src') {
+        const url = safeImageUrl(attr.value);
+        if (url) el.setAttribute('src', url);
+        continue;
+      }
+      if (name === 'href') {
+        const url = safeLinkUrl(attr.value);
+        if (url) {
+          el.setAttribute('href', url);
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener noreferrer');
+        }
+        continue;
+      }
       el.setAttribute(name, attr.value);
+    }
+    /* an <img> whose src was rejected is not worth keeping; a link whose href
+       was rejected keeps its text but loses the anchor */
+    if (tag === 'img' && !el.getAttribute('src')) return doc.createTextNode('');
+    if (tag === 'a' && !el.getAttribute('href')) {
+      const frag = doc.createDocumentFragment();
+      [...n.childNodes].forEach(c => { const k = walk(c); if (k) frag.appendChild(k); });
+      return frag;
     }
     [...n.childNodes].forEach(c => { const k = walk(c); if (k) el.appendChild(k); });
     return el;
@@ -205,6 +245,10 @@ function answerText(text) {
     el.appendChild(doc.createTextNode('\n'));
   });
   doc.body.querySelectorAll('td, th').forEach(el => el.appendChild(doc.createTextNode(' ')));
+  /* an image contributes its alt text (or nothing), never markup */
+  doc.body.querySelectorAll('img').forEach(img => {
+    img.replaceWith(doc.createTextNode(img.getAttribute('alt') ? `[${img.getAttribute('alt')}]` : ''));
+  });
   return (doc.body.textContent || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 

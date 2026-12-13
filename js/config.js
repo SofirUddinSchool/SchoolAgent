@@ -12,4 +12,11 @@ window.APP_CONFIG = {
   bankSource: 'Vocational-Intelligence (BTEB IoT Basics) question bank',
   pageSize: 30,
   autoSeedBank: true,                    // upload bundled bank to Supabase on first run
+  /* Image hosting for answers (rich-text editor). This is imgbb's public
+     client key — not a secret, and it can be rotated at https://imgbb.com.
+     Leave it empty to switch image uploads off. */
+  imgbbKey: 'f3c12080238055cf04e5a657a47ee058',
+  imgbbUrl: 'https://api.imgbb.com/1/upload',
+  imageMaxMB: 5,                         // refuse bigger files before uploading
+  imageMaxSide: 1600,                    // downscale longer side (px) in the browser
 };

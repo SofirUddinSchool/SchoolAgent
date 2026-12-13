@@ -366,6 +366,10 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 .qd-ans-text blockquote{margin:.6rem 0;padding:.3rem .8rem;border-inline-start:3px solid var(--brand-soft);color:var(--ink-2)}
 .qd-ans-text hr{border:0;border-top:1px solid var(--line);margin:.8rem 0}
 .qd-ans-text sub,.qd-ans-text sup{font-size:.75em}
+.qd-ans-text img{max-width:100%;height:auto;border-radius:8px;margin:.5rem 0;display:block}
+.qd-ans-text figure{margin:.6rem 0}
+.qd-ans-text figcaption{font-size:.82em;color:var(--ink-2);margin-top:.25rem}
+.qd-ans-text a{color:var(--brand);text-decoration:underline;text-underline-offset:2px}
 .qd-ans-text code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;
   background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.05em .3em}
 .qd-ans-text pre{margin:.5rem 0;padding:.7rem .8rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;
@@ -418,3 +422,19 @@ h2 .fa-solid,h3 .fa-solid{color:var(--brand);font-size:.92em;margin-right:.15em}
 
 /* Related-question years remain secondary to the question text. */
 .qd-more-years{display:inline-block;margin-inline-start:.45rem;color:var(--ink-2);font-size:.78em;white-space:normal}
+
+/* ---------- rich-text answer editor (Visual Weaver) ---------- */
+.rt-host{position:relative}
+.rt-host .visual-weaver{border-radius:var(--radius-s);font-family:var(--font)}
+/* the editor's own font stack is Latin-first; Mekholi must win for Bangla */
+.rt-host .visual-weaver,
+.rt-host .visual-weaver-editable,
+.rt-host .visual-weaver-toolbar,
+.rt-host .visual-weaver-codeview,
+.rt-host .visual-weaver-modal{font-family:var(--font)}
+.rt-host .visual-weaver{--visual-weaver-radius:10px}
+.rt-host .visual-weaver-editable{min-height:180px}
+.rt-host .visual-weaver-editable img{max-width:100%;height:auto}
+/* dialogs scroll, so a fullscreen editor should not fight the page */
+.rt-host .visual-weaver.visual-weaver-fullscreen{z-index:1200}
+.qm-row .rt-host .visual-weaver-editable{min-height:120px}

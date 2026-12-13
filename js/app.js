@@ -260,6 +260,7 @@ function openQuestion(id) {
 const ROUTES = ['home', 'bank', 'practice', 'builder', 'saved', 'insights', 'create', 'account',
                 'dashboard', 'questions', 'answers', 'lessons', 'tools'];
 function render() {
+  if (window.RICH_EDITOR) RICH_EDITOR.destroyAll();   // a re-render kills the host
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.route === S.route));
   $('#sidebar').classList.remove('open');
   ({ home: renderHome, bank: renderBank, practice: renderPractice, builder: renderBuilder,
@@ -416,6 +417,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = t; localStorage.setItem('ms_theme', t);
     $('#theme-btn').innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
+    if (window.RICH_EDITOR) RICH_EDITOR.syncTheme();
   };
   $('#bn-btn').textContent = S.bnNums ? '১২৩' : '123';
   $('#bn-btn').onclick = () => { S.bnNums = !S.bnNums; localStorage.setItem('ms_bn', S.bnNums ? '1' : '0'); $('#bn-btn').textContent = S.bnNums ? '১২৩' : '123'; render(); };

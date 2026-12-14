@@ -39,13 +39,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export async function readBundledBank(): Promise<any[]> {
-  const roots = [process.cwd(), path.join(process.cwd(), 'dist'), path.join(process.cwd(), 'var', 'task')];
-  const candidates = roots.flatMap(root => [
-    path.join(root, 'dist', 'client', 'data', 'questions.json'),
-    path.join(root, 'client', 'data', 'questions.json'),
-    path.join(root, 'data', 'questions.json'),
-    path.join(root, 'public', 'data', 'questions.json'),
-  ]);
+  const cwd = process.cwd();
+  const candidates = [
+    path.join(cwd, 'dist', 'client', 'data', 'questions.json'),
+    path.join(cwd, 'client', 'data', 'questions.json'),
+    path.join(cwd, 'data', 'questions.json'),
+    path.join(cwd, 'public', 'data', 'questions.json'),
+    '/var/task/dist/client/data/questions.json',
+    '/var/task/data/questions.json',
+    '/var/task/public/data/questions.json',
+  ];
   for (const c of candidates) {
     try { return JSON.parse(await readFile(c, 'utf8')); } catch { /* next */ }
   }

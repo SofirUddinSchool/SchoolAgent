@@ -4,7 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist/client",
   "functions": {
-    "api/ssr.js": { "includeFiles": "{dist/server/**,dist/client/index.html,dist/client/data/questions.json}" }
+    "api/ssr.js": { "includeFiles": "dist/**" }
   },
   "rewrites": [
     { "source": "/((?!assets/|data/|vendor/|icons|favicon|manifest|robots|sw\\.js|brand).*)", "destination": "/api/ssr" }

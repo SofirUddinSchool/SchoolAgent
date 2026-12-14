@@ -19,8 +19,9 @@ create table if not exists public.profiles (
   updated_at  timestamptz default now()
 );
 
--- Helper: is the current JWT an admin? SECURITY DEFINER so RLS policies can use it
--- without recursing into profiles' own policies.
+-- Helper: is the current JWT the single site admin? SECURITY DEFINER so RLS
+-- policies can use it without recursing into profiles' own policies.
+-- There is exactly ONE admin: the configured owner email with role 'admin'.
 create or replace function public.is_admin()
 returns boolean
 language sql
@@ -30,12 +31,15 @@ set search_path = public
 as $$
   select exists (
     select 1 from public.profiles p
-    where p.id = auth.uid() and p.role = 'admin'
+    join auth.users u on u.id = p.id
+    where p.id = auth.uid()
+      and p.role = 'admin'
+      and lower(u.email) = 'sofiruddinschool@gmail.com'
   );
 $$;
 
--- Every new auth user gets a profile. The very first user becomes admin so a
--- fresh project is never locked out; everyone after that is a teacher.
+-- Every new auth user gets a profile. Only the site owner email becomes admin;
+-- everyone else is a teacher. (New sign-ups are disabled in Supabase Auth.)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -47,7 +51,8 @@ begin
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    case when (select count(*) from public.profiles) = 0 then 'admin'::public.user_role
+    case when lower(coalesce(new.email, '')) = 'sofiruddinschool@gmail.com'
+         then 'admin'::public.user_role
          else 'teacher'::public.user_role end
   )
   on conflict (id) do nothing;
@@ -167,6 +172,29 @@ drop policy if exists prof_self_update on public.profiles;
 create policy prof_self_update on public.profiles
   for update to authenticated using (id = auth.uid() or public.is_admin())
   with check (id = auth.uid() or public.is_admin());
+
+-- One admin only: the role column can never be changed through the API, and
+-- the profile row is created by the trigger only. Users may edit name/school.
+create or replace function public.guard_admin_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role <> old.role then
+    raise exception 'Only the site owner can hold the admin role';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_guard_admin_role on public.profiles;
+create trigger trg_guard_admin_role
+  before update on public.profiles
+  for each row execute function public.guard_admin_role();
+
+revoke insert, delete, update, truncate on public.profiles from anon, authenticated;
+grant select on public.profiles to authenticated;
+grant update (full_name, school) on public.profiles to authenticated;
 
 drop policy if exists lessons_own on public.lesson_plans;
 create policy lessons_own on public.lesson_plans

@@ -129,7 +129,7 @@ async function save() {
       <span class="big"><i class="fa-solid fa-lock"></i></span>
       <b>এই অংশটি শিক্ষকদের জন্য</b>
       <p class="muted">লেসন প্ল্যান তৈরি করতে সাইন ইন করুন।</p>
-      <div class="row" style="justify-content:center"><button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button><button class="btn" @click="emitOpenAuth('up')">অ্যাকাউন্ট খুলুন</button></div>
+      <div class="row" style="justify-content:center"><button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button></div>
     </div>
     <div v-else-if="gate === 'role'" class="card empty">
       <span class="big"><i class="fa-solid fa-circle-xmark"></i></span>

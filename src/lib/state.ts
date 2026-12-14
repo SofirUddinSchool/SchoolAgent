@@ -56,7 +56,7 @@ export const ui = reactive({
   remoteError: null as unknown,
   detailId: null as string | null,
   editorId: undefined as string | null | undefined, // undefined = closed, null = new
-  authOpen: false as false | 'in' | 'up' | 'reset',
+  authOpen: false as false | 'in' | 'reset',
 });
 
 export const num = (n: unknown): string => (ui.bnNums ? toBn(n) : String(n ?? ''));

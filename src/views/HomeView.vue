@@ -182,11 +182,11 @@ function openFeatured() { if (featured.value) void router.push({ name: 'question
     <section class="cta-band">
       <div>
         <h2>আজই পড়া শুরু করুন</h2>
-        <p>কোনো রেজিস্ট্রেশন লাগবে না। শিক্ষকরা সাইন ইন করে প্রশ্ন-উত্তর যোগ করতে পারবেন।</p>
+        <p>পড়তে কোনো রেজিস্ট্রেশন লাগবে না। প্রশ্ন-উত্তর ব্যবস্থাপনার জন্য শুধু অ্যাডমিন সাইন ইন করেন।</p>
       </div>
       <div class="row">
         <button class="btn" @click="startDaily"><i class="fa-solid fa-brain"></i> প্র্যাকটিস শুরু করুন</button>
-        <router-link class="btn" :to="{ name: 'account' }"><i class="fa-solid fa-chalkboard-user"></i> শিক্ষক সাইন ইন</router-link>
+        <router-link class="btn" :to="{ name: 'account' }"><i class="fa-solid fa-lock"></i> অ্যাডমিন সাইন ইন</router-link>
       </div>
     </section>
   </div>

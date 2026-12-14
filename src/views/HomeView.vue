@@ -63,7 +63,7 @@ function openFeatured() { if (featured.value) void router.push({ name: 'question
       <div class="hero-inner">
         <div class="hero-copy">
           <span class="hero-pill"><i class="fa-solid fa-graduation-cap"></i> My School · {{ ui.questions.length ? num(ui.questions.length) : '৭২৭' }}+ প্রশ্ন</span>
-          <h1>পরীক্ষার প্রস্তুতি এখন <span class="hl">সহজ ও গোছানো</span></h1>
+          <h1>শিখুন নিজের গতিতে,<br /><span class="hl">প্রস্তুত হোন আত্মবিশ্বাসে।</span></h1>
           <p class="hero-sub">বোর্ড প্রশ্ন, অধ্যায়ভিত্তিক প্রশ্নোত্তর, ফ্ল্যাশকার্ড প্র্যাকটিস আর প্রশ্নপত্র বিল্ডার — সব এক জায়গায়। কোনো লগইন ছাড়াই পড়া শুরু করুন।</p>
           <div class="hero-search">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -126,6 +126,16 @@ function openFeatured() { if (featured.value) void router.push({ name: 'question
       </div>
     </section>
 
+    <section class="study-hub section">
+      <div class="section-head"><div><span class="section-kicker">YOUR STUDY SPACE</span><h2>আপনার পড়াশোনা, আপনার মতো</h2><p class="muted">অনুশীলন করুন, পছন্দের প্রশ্ন রাখুন এবং নিজের অগ্রগতি দেখুন।</p></div></div>
+      <div class="study-hub-grid">
+        <button class="study-tile study-tile-indigo" @click="startDaily"><span class="study-icon"><i class="fa-solid fa-brain"></i></span><span><b>নিজেকে যাচাই করুন</b><small>ফ্ল্যাশকার্ডে প্রতিদিন একটু করে প্র্যাকটিস</small><strong>প্র্যাকটিস শুরু →</strong></span></button>
+        <router-link class="study-tile study-tile-mint" :to="{ name: 'saved' }"><span class="study-icon"><i class="fa-solid fa-bookmark"></i></span><span><b>পছন্দের প্রশ্ন</b><small>গুরুত্বপূর্ণ প্রশ্ন সংরক্ষণ করুন পরে পড়ার জন্য</small><strong>সংরক্ষিত দেখুন →</strong></span></router-link>
+        <router-link class="study-tile study-tile-peach" :to="{ name: 'insights' }"><span class="study-icon"><i class="fa-solid fa-chart-line"></i></span><span><b>অগ্রগতি দেখুন</b><small>আপনার অনুশীলনের হিসাব এক জায়গায়</small><strong>বিশ্লেষণ দেখুন →</strong></span></router-link>
+      </div>
+      <p class="study-note"><i class="fa-solid fa-circle-info"></i> আপনার প্র্যাকটিস ও সংরক্ষিত প্রশ্ন এই ডিভাইসে রাখা হয়।</p>
+    </section>
+
     <!-- How it works / study features -->
     <section class="section">
       <div class="section-head">
@@ -182,11 +192,10 @@ function openFeatured() { if (featured.value) void router.push({ name: 'question
     <section class="cta-band">
       <div>
         <h2>আজই পড়া শুরু করুন</h2>
-        <p>পড়তে কোনো রেজিস্ট্রেশন লাগবে না। প্রশ্ন-উত্তর ব্যবস্থাপনার জন্য শুধু অ্যাডমিন সাইন ইন করেন।</p>
+        <p>পড়তে কোনো রেজিস্ট্রেশন লাগবে না। প্রশ্ন ও উত্তর দেখে আপনার প্রস্তুতি শুরু করুন।</p>
       </div>
       <div class="row">
         <button class="btn" @click="startDaily"><i class="fa-solid fa-brain"></i> প্র্যাকটিস শুরু করুন</button>
-        <router-link class="btn" :to="{ name: 'account' }"><i class="fa-solid fa-lock"></i> অ্যাডমিন সাইন ইন</router-link>
       </div>
     </section>
   </div>

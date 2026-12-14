@@ -71,3 +71,10 @@ update public.profiles set role = 'admin'
 update public.profiles set role = 'teacher'
  where role = 'admin'
    and id <> (select id from auth.users where lower(email) = 'sofiruddinschool@gmail.com');
+
+-- Remove legacy policies that allowed non-admin users to change answers.
+drop policy if exists q_author_read on public.questions;
+drop policy if exists q_author_insert on public.questions;
+drop policy if exists q_author_update on public.questions;
+drop policy if exists q_author_delete on public.questions;
+drop policy if exists q_teacher_answer on public.questions;

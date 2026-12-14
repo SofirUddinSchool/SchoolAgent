@@ -159,6 +159,13 @@ drop policy if exists q_read_published on public.questions;
 create policy q_read_published on public.questions
   for select using (status = 'published' or public.is_admin());
 
+-- Remove older permissive policies: only the designated admin may write.
+drop policy if exists q_author_read on public.questions;
+drop policy if exists q_author_insert on public.questions;
+drop policy if exists q_author_update on public.questions;
+drop policy if exists q_author_delete on public.questions;
+drop policy if exists q_teacher_answer on public.questions;
+
 drop policy if exists q_admin_write on public.questions;
 create policy q_admin_write on public.questions
   for all to authenticated

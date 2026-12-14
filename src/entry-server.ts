@@ -18,12 +18,27 @@ import { makeServerSupabase } from '@/supabase-ssr';
 import { createClient } from '@supabase/supabase-js';
 import { APP_CONFIG } from '@/config';
 import { normalizeQuestions, readBundledBank } from '@/server-bank';
+import { DOMParser as LinkeDOMParser } from 'linkedom';
+import { setAnswerDom } from '@/lib/utils';
 import type { Chapter, Question, Subject } from '@/types';
 
 export interface RenderCtx {
   req: { url?: string; headers: Record<string, string | string[] | undefined> };
   res: { setHeader: (k: string, v: string | string[]) => void; statusCode: number };
 }
+
+/* Server-side DOM (linkedom) so answers are sanitised with the same allow-list
+   as in the browser and rendered as HTML during SSR. */
+try {
+  const baseDoc = new LinkeDOMParser().parseFromString('<html><body></body></html>', 'text/html') as any;
+  setAnswerDom({
+    document: baseDoc as Document,
+    parse: (html: string) => {
+      const d = new LinkeDOMParser().parseFromString(`<html><body>${html}</body></html>`, 'text/html') as any;
+      return d.body as Element;
+    },
+  });
+} catch (e) { console.error('SSR answer DOM unavailable', e); }
 
 interface CacheEntry { at: number; questions: Question[]; subjects: Subject[]; chapters: Chapter[] }
 let bankCache: CacheEntry | null = null;
@@ -80,6 +95,22 @@ const PAGE_TITLES: Record<string, string> = {
 };
 const DESC = 'বোর্ড প্রশ্ন, অধ্যায়ভিত্তিক প্রশ্নোত্তর, ফ্ল্যাশকার্ড প্র্যাকটিস ও প্রশ্নপত্র বিল্ডার — সব এক জায়গায়, বিনামূল্যে।';
 
+/* Which questions' answers must travel in the snapshot for this page. */
+function answerIdsForRoute(routeName: string, url: string, questions: Question[]): string[] {
+  if (!questions.length) return [];
+  if (routeName === 'question') {
+    const m = /^\/q\/([^/?#]+)/.exec(url);
+    return m ? [decodeURIComponent(m[1])] : [];
+  }
+  if (routeName === 'home') {
+    const d = new Date();
+    const seed = d.getUTCFullYear() * 372 + (d.getUTCMonth() + 1) * 31 + d.getUTCDate();
+    const f = questions[seed % questions.length];
+    return f ? [f.id] : [];
+  }
+  return [];
+}
+
 export async function render(url: string, ctx: RenderCtx, origin = ''): Promise<{ html: string; head: string; title: string; description: string }> {
   /* Per-request state reset (the function can stay warm between requests). */
   for (const k of Object.keys(memStore)) delete memStore[k];
@@ -100,11 +131,10 @@ export async function render(url: string, ctx: RenderCtx, origin = ''): Promise<
 
   /* Bank data for this render. */
   const bank = await loadBankForServer();
-  /* Answers are large HTML blobs: strip them from the SSR payload. The
-     browser fetches the full bank right after hydration (DB.loadBank), which
-     also avoids any server/client HTML-sanitiser mismatch. */
-  const lightQuestions: Question[] = bank.questions.map(q => ({ ...q, answer_bn: '', answer_en: '' }));
-  DB.hydrateStore(lightQuestions, bank.subjects, bank.chapters);
+  /* The server renders answers too; the snapshot only carries the answers of
+     questions that are part of this page, so the payload stays small and the
+     first client render hydrates with exactly the server HTML. */
+  DB.hydrateStore(bank.questions, bank.subjects, bank.chapters);
 
   const router = createAppRouter();
   await router.push(url);
@@ -115,13 +145,17 @@ export async function render(url: string, ctx: RenderCtx, origin = ''): Promise<
   app.use(router);
   const html = await renderToString(app);
 
-  const snapshot = JSON.stringify(snapshotState(ui.route)).replace(/</g, '\\u003c');
+  const keepAnswers = answerIdsForRoute(ui.route, url, bank.questions);
+  const snapshot = JSON.stringify(snapshotState(ui.route, keepAnswers)).replace(/</g, '\\u003c');
   const stateTag = `<script>window.__MS_STATE__=${snapshot}</script>`;
   let title = ui.route === 'home' ? 'My School · Subject Question Intelligence' : `${PAGE_TITLES[ui.route] || ''} · My School`;
   let description = DESC;
   if (ui.route === 'question') {
-    const q = bank.questions.find(x => `/q/${x.id}` === url.replace(/\/$/, '').replace(/\?.*$/, ''));
+    const m = /^\/q\/([^/?#]+)/.exec(url);
+    const qid = m ? decodeURIComponent(m[1]) : '';
+    const q = bank.questions.find(x => x.id === qid);
     if (q) { title = `${q.question_bn.slice(0, 60)} · My School`; description = q.question_bn.slice(0, 155); }
+    else title = 'প্রশ্ন · My School';
   }
   return { html, head: stateTag, title, description };
 }

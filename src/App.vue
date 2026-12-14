@@ -34,6 +34,7 @@ const PAGE_TITLES: Record<string, string> = {
   bank: 'প্রশ্নব্যাংক', practice: 'প্র্যাকটিস', builder: 'প্রশ্নপত্র বিল্ডার', saved: 'সংরক্ষিত', insights: 'বিশ্লেষণ',
   create: 'প্রশ্ন তৈরি', account: 'অ্যাকাউন্ট', dashboard: 'ড্যাশবোর্ড', questions: 'প্রশ্ন ও উত্তর', answers: 'উত্তর আপলোড',
   lessons: 'লেসন প্ল্যান', 'lesson-new': 'নতুন লেসন প্ল্যান', 'lesson-edit': 'লেসন প্ল্যান', tools: 'ক্লাস টুলস',
+  question: 'প্রশ্ন',
 };
 const nav = computed(() => [
   { name: 'home', label: 'হোম', icon: 'fa-house', badge: '' },

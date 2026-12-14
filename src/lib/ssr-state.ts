@@ -15,14 +15,15 @@ export interface SsrSnapshot {
   auth: { email: string; id: string; profile: any } | null;
 }
 
-export function snapshotState(route: string): SsrSnapshot {
+export function snapshotState(route: string, keepAnswerIds: string[] = []): SsrSnapshot {
+  const keep = new Set(keepAnswerIds);
   return {
     route,
     theme: ui.theme,
     bnNums: ui.bnNums,
     subjects: ui.subjects,
     chapters: ui.chapters,
-    questions: ui.questions,
+    questions: ui.questions.map(q => (keep.has(q.id) ? q : { ...q, answer_bn: '', answer_en: '' })),
     auth: authState.user
       ? { email: authState.user.email || '', id: authState.user.id, profile: authState.profile }
       : null,

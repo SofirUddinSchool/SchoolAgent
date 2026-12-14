@@ -74,11 +74,10 @@ const statusCls = (s: string) => s === 'ready' ? 'green' : s === 'taught' ? '' :
   <div>
     <div v-if="gate === 'signin'" class="card empty">
       <span class="big"><i class="fa-solid fa-right-to-bracket"></i></span>
-      <b>এই অংশটি শিক্ষকদের জন্য</b>
-      <p class="muted">সাইন ইন করলে লেসন প্ল্যান ও ক্লাস টুলস ব্যবহার করতে পারবেন।</p>
+      <b>এই অংশটি অ্যাডমিনের জন্য</b>
+      <p class="muted">অ্যাডমিন অ্যাকাউন্টে সাইন ইন করলে লেসন প্ল্যান ও ক্লাস টুলস ব্যবহার করতে পারবেন।</p>
       <div class="row" style="justify-content:center">
         <button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button>
-        <button class="btn" @click="emitOpenAuth('up')">অ্যাকাউন্ট খুলুন</button>
       </div>
     </div>
 

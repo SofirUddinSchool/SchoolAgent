@@ -42,7 +42,7 @@ const roleLabel = computed(() => role.value === 'admin' ? 'অ্যাডমি
     <div class="view-head">
       <div>
         <h1><i class="fa-solid fa-right-to-bracket"></i> অ্যাকাউন্ট</h1>
-        <p class="muted" style="margin:0">শিক্ষক অ্যাকাউন্টে সাইন ইন করে ড্যাশবোর্ড, লেসন প্ল্যান ও ক্লাস টুলস ব্যবহার করুন।</p>
+        <p class="muted" style="margin:0">অ্যাডমিন সাইন ইন করে ড্যাশবোর্ড, লেসন প্ল্যান ও ক্লাস টুলস ব্যবহার করুন।</p>
       </div>
     </div>
 
@@ -52,7 +52,6 @@ const roleLabel = computed(() => role.value === 'admin' ? 'অ্যাডমি
       <p class="muted">গেস্ট হিসেবে প্রশ্নব্যাংক, প্র্যাকটিস ও প্রশ্নপত্র সবই ব্যবহার করতে পারবেন।</p>
       <div class="row" style="justify-content:center">
         <button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button>
-        <button class="btn" @click="emitOpenAuth('up')">নতুন অ্যাকাউন্ট</button>
       </div>
     </div>
 
@@ -80,7 +79,7 @@ const roleLabel = computed(() => role.value === 'admin' ? 'অ্যাডমি
             <li><i class="fa-solid fa-circle-check"></i> ক্লাস রুটিন, উপস্থিতি, নম্বর ও নোটিশ</li>
             <li><i class="fa-solid fa-circle-check"></i> প্রশ্নপত্র তৈরি ও প্রিন্ট</li>
           </ul>
-          <p v-if="role === 'admin'" class="tiny muted">আপনি প্রথম ব্যবহারকারী, তাই অ্যাডমিন। নতুন শিক্ষকদের রোল অ্যাডমিন ড্যাশবোর্ড → ব্যবহারকারী থেকে বদলানো যাবে।</p>
+          <p v-if="AUTH.isAdmin()" class="tiny muted">আপনি এই সাইটের একমাত্র অ্যাডমিন — প্রশ্ন ও উত্তর ব্যবস্থাপনার পূর্ণ অধিকার।</p>
           <p v-else class="tiny muted">প্রশ্ন সম্পাদনার জন্য অ্যাডমিনের অনুমতি দরকার।</p>
           <label class="f">নতুন পাসওয়ার্ড</label>
           <div class="row">

@@ -100,7 +100,7 @@ function pickSubject(id: string) {
 function quickPractice(mode: string) {
   import('@/lib/actions').then(a => { a.startPractice(null, mode); go('practice'); });
 }
-function openAuth(mode: 'in' | 'up' | 'reset') { ui.authOpen = mode; }
+function openAuth(mode: 'in' | 'reset') { ui.authOpen = mode; }
 
 defineExpose({ pickSubject, quickPractice, openAuth });
 
@@ -171,7 +171,7 @@ onBeforeUnmount(() => { /* listeners are torn down with the app */ });
             </span>
             <i class="fa-solid fa-chevron-down"></i>
           </button>
-          <button v-else class="btn primary w-full" @click="ui.authOpen = 'in'"><i class="fa-solid fa-right-to-bracket"></i> শিক্ষক সাইন ইন</button>
+          <button v-else class="btn primary w-full" @click="ui.authOpen = 'in'"><i class="fa-solid fa-right-to-bracket"></i> অ্যাডমিন সাইন ইন</button>
         </div>
         <div class="row">
           <span class="sync-badge" :class="syncBadge.cls"><i class="fa-solid" :class="syncBadge.icon"></i> {{ syncBadge.text }}</span>
@@ -203,7 +203,7 @@ onBeforeUnmount(() => { /* listeners are torn down with the app */ });
             <i class="fa-solid" :class="ui.theme === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
           </button>
           <button v-if="AUTH.isSignedIn()" class="btn sm" @click="go('account')"><i class="fa-solid fa-user"></i> {{ AUTH.displayName() }}</button>
-          <button v-else class="btn sm primary" @click="ui.authOpen = 'in'"><i class="fa-solid fa-right-to-bracket"></i> শিক্ষক সাইন ইন</button>
+          <button v-else class="btn sm primary" @click="ui.authOpen = 'in'"><i class="fa-solid fa-right-to-bracket"></i> অ্যাডমিন সাইন ইন</button>
         </div>
       </header>
 

@@ -5,6 +5,7 @@
 import { reactive } from 'vue';
 import type { User } from '@supabase/supabase-js';
 import { sb } from '@/lib/supabase';
+import { APP_CONFIG } from '@/config';
 import type { Profile } from '@/types';
 
 export const authState = reactive({
@@ -40,25 +41,6 @@ export const AUTH = {
       if (authState.user) await loadProfile();
       emit();
     });
-    return authState.user;
-  },
-
-  async signUp(email: string, password: string, fullName = ''): Promise<User | null> {
-    if (!sb) throw new Error('Supabase ক্লায়েন্ট লোড হয়নি');
-    const { data, error } = await sb.auth.signUp({
-      email, password,
-      options: { data: { full_name: fullName || '' }, emailRedirectTo: location.origin + location.pathname },
-    });
-    if (error) throw error;
-    if (!data.session) {
-      const r = await sb.auth.signInWithPassword({ email, password });
-      if (r.error) throw new Error('অ্যাকাউন্ট তৈরি হয়েছে — ইমেইল যাচাই করে সাইন ইন করুন');
-      authState.user = r.data.user;
-    } else {
-      authState.user = data.user;
-    }
-    await loadProfile();
-    emit();
     return authState.user;
   },
 
@@ -104,8 +86,11 @@ export const AUTH = {
   },
 
   isSignedIn: (): boolean => !!authState.user,
-  isAdmin: (): boolean => authState.profile?.role === 'admin',
+  /* Single admin: the configured owner email with the admin role. */
+  isAdmin: (): boolean => authState.profile?.role === 'admin'
+    && (authState.user?.email || '').toLowerCase() === APP_CONFIG.adminEmail.toLowerCase(),
   isTeacher: (): boolean => authState.profile?.role === 'admin' || authState.profile?.role === 'teacher',
+  isAdminEmail: (email: string): boolean => email.trim().toLowerCase() === APP_CONFIG.adminEmail.toLowerCase(),
   email: (): string => authState.user?.email || '',
   displayName: (): string => authState.profile?.full_name || authState.user?.email?.split('@')[0] || 'শিক্ষক',
   get user() { return authState.user; },

@@ -11,6 +11,8 @@ const env = import.meta.env;
 export const APP_CONFIG = {
   appName: 'My School',
   tagline: 'Subject Question Intelligence',
+  /* The single admin account. New accounts cannot be registered. */
+  adminEmail: env.VITE_ADMIN_EMAIL || 'sofiruddinschool@gmail.com',
   supabaseUrl: env.VITE_SUPABASE_URL || 'https://vdvhpphutinmmmcwxvau.supabase.co',
   supabaseAnonKey:
     env.VITE_SUPABASE_ANON_KEY ||

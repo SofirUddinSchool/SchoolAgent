@@ -98,9 +98,9 @@ watch(gate, g => { if (!g) void loadPage(); });
   <div>
     <div v-if="gate === 'signin'" class="card empty">
       <span class="big"><i class="fa-solid fa-lock"></i></span>
-      <b>এই অংশটি শিক্ষকদের জন্য</b>
-      <p class="muted">প্রশ্ন সম্পাদনা করতে সাইন ইন করুন।</p>
-      <div class="row" style="justify-content:center"><button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button><button class="btn" @click="emitOpenAuth('up')">অ্যাকাউন্ট খুলুন</button></div>
+      <b>এই অংশটি অ্যাডমিনের জন্য</b>
+      <p class="muted">প্রশ্ন সম্পাদনা করতে অ্যাডমিন অ্যাকাউন্টে সাইন ইন করুন।</p>
+      <div class="row" style="justify-content:center"><button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button></div>
     </div>
     <div v-else-if="gate === 'admin'" class="card empty">
       <span class="big"><i class="fa-solid fa-circle-xmark"></i></span>

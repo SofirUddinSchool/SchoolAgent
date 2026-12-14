@@ -16,6 +16,6 @@ export function emitPickSubject(id: string): void {
 export function emitQuickPractice(mode: string): void {
   window.dispatchEvent(new CustomEvent('ms:quick-practice', { detail: mode }));
 }
-export function emitOpenAuth(mode: 'in' | 'up' | 'reset' = 'in'): void {
+export function emitOpenAuth(mode: 'in' | 'reset' = 'in'): void {
   window.dispatchEvent(new CustomEvent('ms:open-auth', { detail: mode }));
 }

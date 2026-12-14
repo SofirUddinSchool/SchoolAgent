@@ -157,7 +157,6 @@ async function delQuestion(id: string) {
         প্রশ্নব্যাংক, প্র্যাকটিস ও প্রশ্নপত্র গেস্ট হিসেবে সবই ব্যবহার করতে পারবেন।</p>
       <div class="row" style="justify-content:center">
         <button class="btn primary" @click="emitOpenAuth('in')">সাইন ইন</button>
-        <button class="btn" @click="emitOpenAuth('up')">অ্যাকাউন্ট খুলুন</button>
       </div>
     </div>
 

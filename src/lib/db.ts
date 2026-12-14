@@ -315,7 +315,7 @@ export const DB = {
     const i = store.papers.findIndex(p => p.id === row.id);
     if (i >= 0) store.papers[i] = row; else store.papers.unshift(row);
     persist();
-    const remoteRow = { ...(paper as any), id: row.id, device_id: deviceId, updated_at: new Date().toISOString() };
+    const remoteRow = { id: row.id, title: row.title, subject_id: (paper as any).subject_id || null, config: (paper as any).config || {}, items: row.items, total_marks: (paper as any).total_marks || 0, device_id: deviceId, updated_at: new Date().toISOString() };
     await sync({ table: 'exam_papers', action: 'upsert', payload: remoteRow });
   },
 

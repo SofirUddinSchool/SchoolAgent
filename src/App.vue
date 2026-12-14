@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useRouter } from 'vue-router';
 import { ui, num } from '@/lib/state';
 import { DB } from '@/lib/db';
+import { qById } from '@/lib/queries';
 import { AUTH } from '@/lib/auth';
 import { AUTH_UI_HANDLE } from '@/lib/auth-ui';
 import { LOADER } from '@/lib/loading';
@@ -27,8 +28,16 @@ const searchText = ref('');
 
 const mounted = ref(false);
 const isHome = computed(() => route.name === 'home');
-useHead(() => route.name,
-  () => (route.name === 'home' ? 'My School · Subject Question Intelligence' : `${PAGE_TITLES[String(route.name)] || ''} · My School`),
+function pageTitle(): string {
+  if (route.name === 'home') return 'My School · Subject Question Intelligence';
+  if (route.name === 'question') {
+    const q = qById(String(route.params.id || ''));
+    return q ? `${q.question_bn.slice(0, 60)} · My School` : 'প্রশ্ন · My School';
+  }
+  return `${PAGE_TITLES[String(route.name)] || ''} · My School`;
+}
+useHead(() => [route.name, route.params.id],
+  pageTitle,
   () => 'বোর্ড প্রশ্ন, অধ্যায়ভিত্তিক প্রশ্নোত্তর, ফ্ল্যাশকার্ড প্র্যাকটিস ও প্রশ্নপত্র বিল্ডার — সব এক জায়গায়, বিনামূল্যে।');
 const PAGE_TITLES: Record<string, string> = {
   bank: 'প্রশ্নব্যাংক', practice: 'প্র্যাকটিস', builder: 'প্রশ্নপত্র বিল্ডার', saved: 'সংরক্ষিত', insights: 'বিশ্লেষণ',

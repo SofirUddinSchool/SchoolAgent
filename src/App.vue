@@ -22,14 +22,26 @@ const authDlg = ref<InstanceType<typeof AuthDialog> | null>(null);
 const searchText = ref('');
 
 const nav = computed(() => [
-  { name: 'home', label: 'হোম', icon: 'fa-house', badge: '' },
   { name: 'bank', label: 'প্রশ্নব্যাংক', icon: 'fa-book-open', badge: num(ui.questions.length) },
-  { name: 'practice', label: 'প্র্যাকটিস', icon: 'fa-brain', badge: num(ui.practiceLog.length) },
-  { name: 'builder', label: 'প্রশ্নপত্র বিল্ডার', icon: 'fa-file-pen', badge: num(ui.paper.items.length) },
+  { name: 'practice', label: 'প্র্যাকটিস', icon: 'fa-brain', badge: '' },
+  { name: 'builder', label: 'প্রশ্নপত্র', icon: 'fa-file-pen', badge: num(ui.paper.items.length) },
   { name: 'saved', label: 'সংরক্ষিত', icon: 'fa-star', badge: num(ui.bookmarks.length) },
-  { name: 'insights', label: 'ইনসাইটস', icon: 'fa-chart-simple', badge: '' },
-  { name: 'create', label: 'প্রশ্ন তৈরি', icon: 'fa-circle-plus', badge: '' },
 ]);
+const moreNav = [
+  { name: 'insights', label: 'বিশ্লেষণ', icon: 'fa-chart-simple' },
+  { name: 'create', label: 'প্রশ্ন তৈরি', icon: 'fa-circle-plus' },
+  { name: 'account', label: 'অ্যাকাউন্ট', icon: 'fa-user' },
+];
+const bottomNav = [
+  { name: 'home', label: 'হোম', icon: 'fa-house' },
+  { name: 'bank', label: 'ব্যাংক', icon: 'fa-book-open' },
+  { name: 'practice', label: 'প্র্যাকটিস', icon: 'fa-brain' },
+  { name: 'builder', label: 'প্রশ্নপত্র', icon: 'fa-file-pen' },
+  { name: 'saved', label: 'সংরক্ষিত', icon: 'fa-star' },
+];
+const moreOpen = ref(false);
+const isMore = computed(() => ['insights', 'create', 'account'].includes(String(route.name)));
+function toggleMore() { moreOpen.value = !moreOpen.value; }
 const staffNav = computed(() => [
   { name: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'fa-gauge', adminOnly: true },
   { name: 'questions', label: 'প্রশ্ন ও উত্তর', icon: 'fa-list-check', adminOnly: true },
@@ -83,7 +95,7 @@ onMounted(async () => {
   ui.ready = true;
 });
 
-watch(() => route.name, () => { RICH_EDITOR.destroyAll(); });
+watch(() => route.name, () => { RICH_EDITOR.destroyAll(); moreOpen.value = false; ui.sidebarOpen = false; });
 
 onBeforeUnmount(() => { /* listeners are torn down with the app */ });
 </script>
@@ -98,15 +110,28 @@ onBeforeUnmount(() => { /* listeners are torn down with the app */ });
         <div><b>My School</b><span>Subject Question Intelligence</span></div>
       </div>
       <nav class="nav">
-        <router-link v-for="n in nav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }">
+        <router-link :to="{ name: 'home' }" class="brand-link" @click="ui.sidebarOpen = false">
+          <span class="ic"><i class="fa-solid fa-house"></i></span> হোম
+        </router-link>
+        <router-link v-for="n in nav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }" @click="ui.sidebarOpen = false">
           <span class="ic"><i class="fa-solid" :class="n.icon"></i></span> {{ n.label }}
           <span v-if="n.badge" class="cnt">{{ n.badge }}</span>
         </router-link>
 
+        <button class="nav-more" :class="{ open: moreOpen }" :aria-expanded="moreOpen" @click="toggleMore">
+          <span class="ic"><i class="fa-solid fa-ellipsis"></i></span> আরও
+          <i class="fa-solid fa-chevron-down chev"></i>
+        </button>
+        <div v-show="moreOpen" class="more-list">
+          <router-link v-for="n in moreNav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }" @click="ui.sidebarOpen = false">
+            <span class="ic"><i class="fa-solid" :class="n.icon"></i></span> {{ n.label }}
+          </router-link>
+        </div>
+
         <template v-if="AUTH.isTeacher()">
           <div class="nav-sep"></div>
           <span class="nav-label">শিক্ষক এরিয়া</span>
-          <router-link v-for="n in staffNav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }">
+          <router-link v-for="n in staffNav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }" @click="ui.sidebarOpen = false">
             <span class="ic"><i class="fa-solid" :class="n.icon"></i></span> {{ n.label }}
           </router-link>
         </template>
@@ -142,7 +167,7 @@ onBeforeUnmount(() => { /* listeners are torn down with the app */ });
           <span class="ic"><i class="fa-solid fa-magnifying-glass"></i></span>
           <input v-model="searchText" class="input" type="search" placeholder="প্রশ্ন খুঁজুন… (বাংলা / English)" autocomplete="off" @input="onSearch" />
         </div>
-        <button class="btn primary" @click="go('create')"><i class="fa-solid fa-circle-plus"></i> <span class="btn-label">প্রশ্ন তৈরি</span></button>
+        <router-link class="btn primary" :to="{ name: 'create' }"><i class="fa-solid fa-circle-plus"></i> <span class="btn-label">প্রশ্ন তৈরি</span></router-link>
       </header>
 
       <router-view v-slot="{ Component }">
@@ -150,6 +175,13 @@ onBeforeUnmount(() => { /* listeners are torn down with the app */ });
       </router-view>
     </main>
   </div>
+
+  <!-- mobile bottom nav -->
+  <nav class="bottom-nav" aria-label="মূল মেনু">
+    <router-link v-for="n in bottomNav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }">
+      <i class="fa-solid" :class="n.icon"></i><span>{{ n.label }}</span>
+    </router-link>
+  </nav>
 
   <QuestionDetail />
   <QuestionEditorModal />

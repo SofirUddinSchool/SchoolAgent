@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+const router = useRouter();
+function goBank() { router.push({ name: 'bank' }); }
 import { ui, num } from '@/lib/state';
 import { subjectMastery, streakDays } from '@/lib/queries';
 import { iconName } from '@/lib/icons';
 import { emitPickSubject, emitQuickPractice } from '@/lib/auth-ui';
 import QuestionCard from '@/components/QuestionCard.vue';
 
+const HELP_KEY = 'ms_help_dismissed';
+const showHelp = ref(localStorage.getItem(HELP_KEY) !== '1');
+function dismissHelp() { showHelp.value = false; try { localStorage.setItem(HELP_KEY, '1'); } catch { /* ignore */ } }
 const all = computed(() => ui.questions);
 const board = computed(() => all.value.filter(q => q.board_count > 0));
 const top = computed(() => [...all.value].sort((a, b) => b.importance_score - a.importance_score).slice(0, 6));
@@ -37,15 +43,35 @@ const boardCount = (sid: string) => all.value.filter(q => q.subject_id === sid &
       </div>
     </div>
 
+    <div v-if="showHelp" class="help-card mb">
+      <div class="spread">
+        <h3><i class="fa-solid fa-circle-info"></i> কীভাবে ব্যবহার করবেন?</h3>
+        <button class="help-dismiss" @click="dismissHelp">আর দেখাবেন না</button>
+      </div>
+      <div class="help-steps">
+        <button class="help-step" @click="goBank">
+          <span class="n">১</span>
+          <span><b>প্রশ্ন খুঁজুন</b><span>উপরের সার্চে লিখুন, বা বিষয় বেছে নিন — প্রশ্নে চাপ দিলে উত্তর দেখা যাবে।</span></span>
+        </button>
+        <button class="help-step" @click="emitQuickPractice('mixed')">
+          <span class="n">২</span>
+          <span><b>প্র্যাকটিস করুন</b><span>ফ্ল্যাশকার্ডে প্রশ্ন দেখে নিজেকে গ্রেড দিন — দুর্বল প্রশ্ন আবার আসবে।</span></span>
+        </button>
+        <button class="help-step" @click="$router.push({ name: 'builder' })">
+          <span class="n">৩</span>
+          <span><b>প্রশ্নপত্র বানান</b><span>প্রশ্নে “পেপারে যোগ” চাপুন, তারপর প্রিন্ট বা PDF নিন।</span></span>
+        </button>
+      </div>
+    </div>
+
     <div class="grid stat-grid">
       <div class="card stat"><span class="ic"><i class="fa-solid fa-book-open"></i></span><div class="num">{{ num(all.length) }}</div><div class="lbl">মোট প্রশ্ন</div></div>
       <div class="card stat"><span class="ic"><i class="fa-solid fa-bullseye"></i></span><div class="num">{{ num(board.length) }}</div><div class="lbl">বোর্ড প্রশ্ন</div></div>
       <div class="card stat"><span class="ic"><i class="fa-solid fa-star"></i></span><div class="num">{{ num(all.filter(q => q.importance_tier === 'top').length) }}</div><div class="lbl">অতি গুরুত্বপূর্ণ</div></div>
       <div class="card stat"><span class="ic"><i class="fa-solid fa-brain"></i></span><div class="num">{{ num(masteryAll) }}%</div><div class="lbl">মাস্টারি</div></div>
-      <div class="card stat"><span class="ic"><i class="fa-solid fa-fire"></i></span><div class="num">{{ num(streakDays()) }}</div><div class="lbl">দিনের স্ট্রিক</div></div>
     </div>
 
-    <h2>আমার বিষয়সমূহ</h2>
+    <h2>বিষয় বেছে নিন</h2>
     <div class="grid subj-grid">
       <div v-for="s in ui.subjects" :key="s.id" class="card subj-card" :style="{ '--sc': s.color || '#4f46e5' }" @click="emitPickSubject(s.id)">
         <div class="row spread">
@@ -85,6 +111,7 @@ const boardCount = (sid: string) => all.value.filter(q => q.subject_id === sid &
     </div>
 
     <h2><i class="fa-solid fa-fire"></i> সবচেয়ে গুরুত্বপূর্ণ প্রশ্ন</h2>
+    <p class="muted small" style="margin:-.3rem 0 .7rem">প্রশ্নে চাপ দিলে উত্তর দেখতে পারবেন</p>
     <div class="grid">
       <QuestionCard v-for="(q, i) in top" :key="q.id" :q="q" :index="i" />
     </div>

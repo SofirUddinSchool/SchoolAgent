@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ui, num } from '@/lib/state';
 import { DB } from '@/lib/db';
@@ -23,9 +23,18 @@ const tier = computed(() => TIER[q.value?.importance_tier || ''] || TIER.normal)
 const ansHtml = computed(() => (q.value?.answer_bn ? answerHTML(q.value.answer_bn) : ''));
 const ansEnHtml = computed(() => (q.value?.answer_en ? answerHTML(q.value.answer_en) : ''));
 
-onMounted(async () => {
-  if (q.value) await DB.fetchAnswer(id.value);
-});
+/* Answers are fetched in the browser (the SSR payload has no answers), and
+   they may arrive after the route changes while the page is already mounted. */
+const answerLoading = ref(false);
+async function loadAnswer() {
+  if (!q.value) return;
+  if (q.value.answer_bn || q.value.answer_en) return;
+  answerLoading.value = true;
+  try { await DB.fetchAnswer(id.value); } finally { answerLoading.value = false; }
+}
+watch(id, () => { answerLoading.value = false; void loadAnswer(); });
+/* Runs after hydration, so the first client render still matches the SSR HTML. */
+onMounted(() => { void loadAnswer(); });
 useHead(() => q.value?.id, () => (q.value ? `${q.value.question_bn.slice(0, 60)} · My School` : 'প্রশ্ন · My School'),
   () => (q.value ? q.value.question_bn.slice(0, 150) : ''));
 function goBack() {
@@ -82,6 +91,7 @@ async function del() {
 
         <h2 class="qdp-h"><i class="fa-solid fa-circle-check"></i> উত্তর</h2>
         <div v-if="ansHtml" class="qd-ans-text qdp-answer" v-html="ansHtml"></div>
+        <div v-else-if="answerLoading" class="qd-missing"><span class="answer-loader"></span> উত্তর লোড হচ্ছে…</div>
         <div v-else class="qd-missing">
           এই প্রশ্নের উত্তর এখনো যোগ করা হয়নি।
           <button class="link-btn" @click="emitOpenAuth('in')">শিক্ষক হিসেবে যোগ করুন</button>

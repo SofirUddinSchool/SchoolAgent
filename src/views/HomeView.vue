@@ -30,8 +30,9 @@ const topCount = computed(() => all.value.filter(q => q.importance_tier === 'top
 /* Featured question of the day: deterministic by date so SSR and the browser agree. */
 const featured = computed(() => {
   if (!all.value.length) return null;
+  /* UTC date so the server render and the browser hydration pick the same question. */
   const d = new Date();
-  const seed = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+  const seed = d.getUTCFullYear() * 372 + (d.getUTCMonth() + 1) * 31 + d.getUTCDate();
   return all.value[seed % all.value.length];
 });
 const featuredAnswer = computed(() => {
@@ -82,7 +83,7 @@ function openFeatured() { if (featured.value) void router.push({ name: 'question
           <template v-if="featured">
             <p class="featured-q" @click="openFeatured">{{ featured.question_bn }}</p>
             <div v-if="featuredAnswer" class="featured-a" v-html="featuredAnswer"></div>
-            <p v-else class="muted small">উত্তর লোড হচ্ছে…</p>
+            <p v-else class="muted small">প্রশ্নে চাপ দিলে সম্পূর্ণ উত্তর দেখতে পাবেন।</p>
             <div class="row mt">
               <button class="btn sm primary" @click="openFeatured"><i class="fa-solid fa-eye"></i> পুরো উত্তর দেখুন</button>
               <button class="btn sm" @click="startDaily"><i class="fa-solid fa-brain"></i> প্র্যাকটিস</button>

@@ -217,7 +217,13 @@ async function loadBank(): Promise<Question[]> {
   const byId = new Map<string, Question>();
   bundled.forEach(q => byId.set(q.id, q));
   remote.forEach(q => byId.set(q.id, q));
-  store.questions = [...byId.values()];
+  /* Keep answers already loaded (SSR snapshot / local cache) when the fresh
+     bundled row has none and Supabase is unreachable. */
+  const prevAns = new Map(store.questions.map(q => [q.id, q]));
+  store.questions = [...byId.values()].map(q => {
+    const old = prevAns.get(q.id);
+    return old && !q.answer_bn && !q.answer_en ? { ...q, answer_bn: old.answer_bn, answer_en: old.answer_en } : q;
+  });
 
   if (sb) {
     try {

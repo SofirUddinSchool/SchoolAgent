@@ -175,12 +175,11 @@ export function safeLinkUrl(raw: string): string {
 
 function unwrapChildren(n: Node, doc: Document): DocumentFragment {
   const frag = doc.createDocumentFragment();
-  [...n.childNodes].forEach(c => { const k = walk(c); if (k) frag.appendChild(k); });
+  [...n.childNodes].forEach(c => { const k = walk(c, doc); if (k) frag.appendChild(k); });
   return frag;
 }
 
-function walk(n: Node): Node | null {
-  const doc = document;
+function walk(n: Node, doc: Document): Node | null {
   if (n.nodeType === 3) return doc.createTextNode(n.nodeValue || '');
   if (n.nodeType !== 1) return null;
   const src = n as Element;
@@ -215,21 +214,38 @@ function walk(n: Node): Node | null {
   }
   if (tag === 'img' && !el.getAttribute('src')) return doc.createTextNode('');
   if (tag === 'a' && !el.getAttribute('href')) return unwrapChildren(src, doc);
-  [...src.childNodes].forEach(c => { const k = walk(c); if (k) el.appendChild(k); });
+  [...src.childNodes].forEach(c => { const k = walk(c, doc); if (k) el.appendChild(k); });
   return el;
 }
 
 const looksLikeHTML = (s: unknown) => /<\/?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?\/?>/.test(String(s || ''));
 
+/* Server-side DOM: the Vercel function registers a linkedom-backed DOM so the
+   exact same allow-list sanitiser runs during SSR (answers are then part of
+   the server-rendered HTML, not fetched afterwards). */
+export interface AnswerDom {
+  document: Document;
+  parse: (html: string) => Element;
+}
+let answerDom: AnswerDom | null = null;
+export function setAnswerDom(dom: AnswerDom | null): void { answerDom = dom; }
+
+function parseAnswerBody(src: string): Element | null {
+  const html = fixGlyphs(src);
+  if (typeof document !== 'undefined') {
+    return new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html').body;
+  }
+  return answerDom ? answerDom.parse(html) : null;
+}
+
 export function renderAnswerHTML(text: unknown): string {
-  /* SSR: the sanitiser needs a DOM; answers reach the browser via the client
-     bank fetch (not part of the SSR payload), so the server never sees HTML. */
   const src = String(text ?? '');
-  if (typeof document === 'undefined') return esc(src);
   if (!looksLikeHTML(src)) return answerTextHTML(src);
-  const doc = new DOMParser().parseFromString(`<body>${fixGlyphs(src)}</body>`, 'text/html');
-  const out = document.createElement('div');
-  [...doc.body.childNodes].forEach(n => { const k = walk(n); if (k) out.appendChild(k); });
+  const doc: Document | undefined = typeof document !== 'undefined' ? document : answerDom?.document;
+  const body = parseAnswerBody(src);
+  if (!doc || !body) return esc(src);
+  const out = doc.createElement('div');
+  [...body.childNodes].forEach(n => { const k = walk(n, doc); if (k) out.appendChild(k); });
   return out.innerHTML;
 }
 

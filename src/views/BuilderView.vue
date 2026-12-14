@@ -93,6 +93,7 @@ async function removeSection(section: PaperSection) {
   if (activeSection.value === section.id) activeSection.value = sections.value[0].id;
 }
 async function clearAll() {
+  if (!ui.paper.items.length) { toast('সরানোর জন্য কোনো প্রশ্ন নেই'); return; }
   if (await confirmDlg('সব প্রশ্ন সরাবেন?', 'হেডার ও বিভাগ থাকবে; সব প্রশ্ন সরানো হবে।')) ui.paper.items = [];
 }
 function plainText(): string {

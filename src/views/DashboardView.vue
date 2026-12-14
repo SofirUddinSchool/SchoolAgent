@@ -8,7 +8,10 @@ import { fmtDate, timeAgo, toast, esc } from '@/lib/utils';
 import { emitOpenAuth } from '@/lib/auth-ui';
 import { openEditor } from '@/lib/actions';
 import SkeletonView from '@/components/SkeletonView.vue';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const loading = ref(true);
 const error = ref('');

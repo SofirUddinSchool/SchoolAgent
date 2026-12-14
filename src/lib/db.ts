@@ -5,7 +5,7 @@
    ========================================================================== */
 import { APP_CONFIG } from '@/config';
 import { sb } from '@/lib/supabase';
-import { ui } from '@/lib/state';
+import { ui, lsGet, lsSet } from '@/lib/state';
 import { toast, toBn, uid } from '@/lib/utils';
 import type { Bookmark, Chapter, Paper, PracticeLog, Question, Subject, SyncOp } from '@/types';
 
@@ -27,14 +27,20 @@ interface Store {
 }
 
 const ls = {
-  get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : d; } catch { return d; } },
-  set(k: string, v: unknown): void { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota */ } },
+  get<T>(k: string, d: T): T { try { const v = lsGet(k); return v ? JSON.parse(v) as T : d; } catch { return d; } },
+  set(k: string, v: unknown): void { lsSet(k, JSON.stringify(v)); },
 };
 
-let deviceId = localStorage.getItem('ms_device_id') || '';
-if (!deviceId) { deviceId = uid(); try { localStorage.setItem('ms_device_id', deviceId); } catch { /* ignore */ } }
+/* Device id is only minted in the browser; on the server it is a placeholder. */
+const IS_SERVER = typeof window === 'undefined';
+let deviceId = (IS_SERVER ? '' : lsGet('ms_device_id')) || '';
+if (!deviceId) { deviceId = IS_SERVER ? 'server' : uid(); if (!IS_SERVER) lsSet('ms_device_id', deviceId); }
 
-const store: Store = {
+/* On the server the store starts empty and is filled by the SSR prefetch
+   (hydrateStore) from the questions passed in through the request context. */
+const store: Store = IS_SERVER ? {
+  subjects: [], chapters: [], questions: [], bookmarks: [], papers: [], practice: [], queue: [],
+} : {
   subjects: ls.get<Subject[]>('ms_subjects', []),
   chapters: ls.get<Chapter[]>('ms_chapters', []),
   questions: ls.get<Question[]>('ms_questions', []),
@@ -161,14 +167,29 @@ async function autoSeed(rows: Question[]): Promise<number> {
   return done;
 }
 
+function hydrateStore(questions: Question[], subjects: Subject[], chapters: Chapter[]): void {
+  /* The SSR payload omits answers (they are large). Keep any answers the
+     browser already has for the same question id. */
+  const prev = new Map(store.questions.map(q => [q.id, q]));
+  store.questions = questions.map(q => {
+    const old = prev.get(q.id);
+    return old && !q.answer_bn && !q.answer_en ? { ...q, answer_bn: old.answer_bn, answer_en: old.answer_en } : q;
+  });
+  store.subjects = subjects;
+  store.chapters = chapters;
+  syncBadgeState();
+}
+
 async function loadBank(): Promise<Question[]> {
-  try {
-    if (localStorage.getItem('ms_bank_tag') !== BANK_TAG) {
-      localStorage.removeItem('ms_questions'); localStorage.removeItem('ms_subjects'); localStorage.removeItem('ms_chapters');
-      store.questions = []; store.subjects = []; store.chapters = [];
-      localStorage.setItem('ms_bank_tag', BANK_TAG);
-    }
-  } catch { /* ignore */ }
+  if (typeof window !== 'undefined') {
+    try {
+      if (localStorage.getItem('ms_bank_tag') !== BANK_TAG) {
+        localStorage.removeItem('ms_questions'); localStorage.removeItem('ms_subjects'); localStorage.removeItem('ms_chapters');
+        store.questions = []; store.subjects = []; store.chapters = [];
+        localStorage.setItem('ms_bank_tag', BANK_TAG);
+      }
+    } catch { /* ignore */ }
+  }
 
   /* 1) bundled bank (instant, offline-safe) */
   let bundled: Question[] = [];
@@ -318,6 +339,16 @@ export const DB = {
   },
 
   async fetchAnswer(id: string, force = false): Promise<{ answer_bn: string | null; answer_en: string | null; error: unknown; offline?: boolean }> {
+    /* When the full row is already loaded locally (browser bank fetch), the
+       answer is right there — no network round-trip needed. */
+    if (!force) {
+      const local = store.questions.find(q => q.id === id);
+      if (local && (local.answer_bn || local.answer_en)) {
+        const out = { answer_bn: local.answer_bn || null, answer_en: local.answer_en || null, error: null };
+        answerCache.set(id, out);
+        return out;
+      }
+    }
     const hit = answerCache.get(id);
     if (hit && !force) return hit;
     if (!sb) return { answer_bn: null, answer_en: null, error: null, offline: true };
@@ -356,6 +387,7 @@ export const DB = {
     await sync({ table: 'chapters', action: 'upsert', payload: c });
   },
 
+  hydrateStore,
   loadBank,
   refreshBank: loadBank,
   loadUserData,

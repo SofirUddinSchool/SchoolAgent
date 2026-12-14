@@ -7,10 +7,13 @@ import { LOADER } from '@/lib/loading';
 import { toast, esc, searchTerms, matchesSearch } from '@/lib/utils';
 import { subj } from '@/lib/queries';
 import { emitOpenAuth } from '@/lib/auth-ui';
-import { go, router } from '@/router';
+import { useRouter } from 'vue-router';
 import { useRoute } from 'vue-router';
 import { printHTML } from '@/lib/print';
 import type { Lesson, LessonStage } from '@/types';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const route = useRoute();
 const isNew = computed(() => route.name === 'lesson-new');

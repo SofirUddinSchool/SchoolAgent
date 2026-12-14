@@ -10,7 +10,10 @@ import { emitOpenAuth } from '@/lib/auth-ui';
 import { openEditor, openQuestion } from '@/lib/actions';
 import SkeletonView from '@/components/SkeletonView.vue';
 import RichEditor from '@/components/RichEditor.vue';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const gate = computed(() => (!AUTH.isSignedIn() ? 'signin' : !AUTH.isAdmin() ? 'admin' : ''));
 

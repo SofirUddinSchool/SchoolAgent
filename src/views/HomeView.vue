@@ -1,119 +1,192 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
-const router = useRouter();
-function goBank() { router.push({ name: 'bank' }); }
 import { ui, num } from '@/lib/state';
-import { subjectMastery, streakDays } from '@/lib/queries';
+import { subjectMastery, streakDays, qById } from '@/lib/queries';
 import { iconName } from '@/lib/icons';
-import { emitPickSubject, emitQuickPractice } from '@/lib/auth-ui';
-import QuestionCard from '@/components/QuestionCard.vue';
+import { emitPickSubject } from '@/lib/auth-ui';
+import { startPractice } from '@/lib/actions';
+import { answerHTML } from '@/lib/utils';
+import { useRouter } from 'vue-router';
 
-const HELP_KEY = 'ms_help_dismissed';
-const showHelp = ref(localStorage.getItem(HELP_KEY) !== '1');
-function dismissHelp() { showHelp.value = false; try { localStorage.setItem(HELP_KEY, '1'); } catch { /* ignore */ } }
+const router = useRouter();
+
 const all = computed(() => ui.questions);
 const board = computed(() => all.value.filter(q => q.board_count > 0));
-const top = computed(() => [...all.value].sort((a, b) => b.importance_score - a.importance_score).slice(0, 6));
+const top = computed(() => [...all.value].sort((a, b) => b.importance_score - a.importance_score).slice(0, 8));
+const learning = computed(() => all.value.length ? Math.round(all.value.filter(q => {
+  const cnt = ui.practiceLog.filter(p => p.question_id === q.id).length;
+  return cnt > 0;
+}).length / all.value.length * 100) : 0);
 const masteryAll = computed(() => subjectMastery('all'));
-const yearRows = computed(() => {
-  const byYear: Record<number, number> = {};
-  board.value.forEach(q => (q.board_years || []).forEach(y => { byYear[y] = (byYear[y] || 0) + 1; }));
-  return Object.entries(byYear).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 8).map(([y, c]) => [Number(y), c] as [number, number]);
+const subjects = computed(() => ui.subjects.map(s => ({
+  ...s,
+  count: all.value.filter(q => q.subject_id === s.id).length,
+  boardCount: all.value.filter(q => q.subject_id === s.id && q.board_count > 0).length,
+  mastery: subjectMastery(s.id),
+})));
+const boardCount = computed(() => board.value.length);
+const topCount = computed(() => all.value.filter(q => q.importance_tier === 'top').length);
+
+/* Featured question of the day: deterministic by date so SSR and the browser agree. */
+const featured = computed(() => {
+  if (!all.value.length) return null;
+  const d = new Date();
+  const seed = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+  return all.value[seed % all.value.length];
 });
-const maxYear = computed(() => Math.max(1, ...yearRows.value.map(r => r[1])));
-const greet = computed(() => {
-  const h = new Date().getHours();
-  return h < 12 ? 'সুপ্রভাত' : h < 18 ? 'শুভ দুপুর' : 'শুভ সন্ধ্যা';
+const featuredAnswer = computed(() => {
+  const q = featured.value;
+  if (!q) return '';
+  const raw = q.answer_bn || '';
+  if (!raw) return '';
+  return answerHTML(raw);
 });
-const studentCount = (sid: string) => all.value.filter(q => q.subject_id === sid).length;
-const boardCount = (sid: string) => all.value.filter(q => q.subject_id === sid && q.board_count > 0).length;
+
+const query = ref('');
+function search() {
+  ui.filters.query = query.value.trim();
+  ui.filters.shown = 30;
+  void router.push({ name: 'bank' });
+}
+function startDaily() {
+  startPractice(null, 'mixed');
+  void router.push({ name: 'practice' });
+}
+function openFeatured() { if (featured.value) void router.push({ name: 'question', params: { id: featured.value.id } }); }
 </script>
 
 <template>
-  <div>
-    <div class="view-head">
+  <div class="site-home">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="hero-pill"><i class="fa-solid fa-graduation-cap"></i> My School · {{ ui.questions.length ? num(ui.questions.length) : '৭২৭' }}+ প্রশ্ন</span>
+          <h1>পরীক্ষার প্রস্তুতি এখন <span class="hl">সহজ ও গোছানো</span></h1>
+          <p class="hero-sub">বোর্ড প্রশ্ন, অধ্যায়ভিত্তিক প্রশ্নোত্তর, ফ্ল্যাশকার্ড প্র্যাকটিস আর প্রশ্নপত্র বিল্ডার — সব এক জায়গায়। কোনো লগইন ছাড়াই পড়া শুরু করুন।</p>
+          <div class="hero-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input v-model="query" type="search" placeholder="প্রশ্ন খুঁজুন… যেমন: সেন্সর, মোটর, IoT" autocomplete="off" @keydown.enter="search" />
+            <button class="btn primary" @click="search">খুঁজুন</button>
+          </div>
+          <div class="hero-actions">
+            <router-link class="btn primary" :to="{ name: 'bank' }"><i class="fa-solid fa-book-open"></i> প্রশ্নব্যাংক দেখুন</router-link>
+            <button class="btn" @click="startDaily"><i class="fa-solid fa-brain"></i> আজকের প্র্যাকটিস</button>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="row spread" style="margin-bottom:.6rem">
+            <b><i class="fa-solid fa-fire" style="color:var(--gold)"></i> আজকের প্রশ্ন</b>
+            <span class="badge">প্রতিদিন নতুন</span>
+          </div>
+          <template v-if="featured">
+            <p class="featured-q" @click="openFeatured">{{ featured.question_bn }}</p>
+            <div v-if="featuredAnswer" class="featured-a" v-html="featuredAnswer"></div>
+            <p v-else class="muted small">উত্তর লোড হচ্ছে…</p>
+            <div class="row mt">
+              <button class="btn sm primary" @click="openFeatured"><i class="fa-solid fa-eye"></i> পুরো উত্তর দেখুন</button>
+              <button class="btn sm" @click="startDaily"><i class="fa-solid fa-brain"></i> প্র্যাকটিস</button>
+            </div>
+          </template>
+          <p v-else class="muted small">প্রশ্নব্যাংক লোড হচ্ছে…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats strip -->
+    <section class="strip">
+      <div class="strip-item"><b>{{ num(all.length) }}</b><span>মোট প্রশ্ন</span></div>
+      <div class="strip-item"><b>{{ num(boardCount) }}</b><span>বোর্ড প্রশ্ন</span></div>
+      <div class="strip-item"><b>{{ num(topCount) }}</b><span>অতি গুরুত্বপূর্ণ</span></div>
+      <div class="strip-item"><b>{{ num(masteryAll) }}%</b><span>আপনার অগ্রগতি</span></div>
+      <div class="strip-item"><b>{{ num(streakDays()) }}</b><span>দিনের স্ট্রিক</span></div>
+    </section>
+
+    <!-- Subjects -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>বিষয় অনুযায়ী পড়ুন</h2>
+          <p class="muted" style="margin:0">আপনার বিষয় বেছে নিন — অধ্যায় ও প্রশ্নোত্তর সাজানো আছে</p>
+        </div>
+        <router-link class="btn ghost sm" :to="{ name: 'bank' }">সব প্রশ্ন <i class="fa-solid fa-arrow-right"></i></router-link>
+      </div>
+      <div class="grid subj-grid">
+        <button v-for="s in subjects" :key="s.id" class="card subj-card site" :style="{ '--sc': s.color || '#4f46e5' }" @click="emitPickSubject(s.id)">
+          <div class="row spread">
+            <span class="big"><i class="fa-solid" :class="`fa-${iconName(s)}`"></i></span>
+            <span class="badge">{{ num(s.count) }} প্রশ্ন</span>
+          </div>
+          <h3>{{ s.name_bn }}</h3>
+          <p class="muted small" style="margin:.2rem 0">{{ s.name_en || '' }} · {{ num(s.boardCount) }}টি বোর্ড প্রশ্ন</p>
+          <div class="progress"><i :style="{ width: s.mastery + '%' }"></i></div>
+          <p class="tiny muted" style="margin:.3rem 0 0">আপনার অগ্রগতি {{ num(s.mastery) }}%</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- How it works / study features -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2>কীভাবে পড়বেন</h2>
+          <p class="muted" style="margin:0">তিনটি সহজ ধাপে পরীক্ষার প্রস্তুতি</p>
+        </div>
+      </div>
+      <div class="steps-grid">
+        <div class="card step-card">
+          <span class="step-no">১</span>
+          <h3><i class="fa-solid fa-book-open"></i> প্রশ্ন ও উত্তর পড়ুন</h3>
+          <p class="muted small">বিষয় বা অধ্যায় বেছে নিন, প্রশ্নে চাপ দিলে সম্পূর্ণ উত্তর (ছবি, তালিকা, টেবিলসহ) দেখতে পাবেন।</p>
+          <router-link class="btn sm" :to="{ name: 'bank' }">প্রশ্ন খুলুন</router-link>
+        </div>
+        <div class="card step-card">
+          <span class="step-no">২</span>
+          <h3><i class="fa-solid fa-brain"></i> ফ্ল্যাশকার্ডে প্র্যাকটিস</h3>
+          <p class="muted small">প্রশ্ন দেখে মনে মনে উত্তর ভাবুন, তারপর নিজেকে গ্রেড দিন। দুর্বল প্রশ্নগুলো আবার সামনে আসবে।</p>
+          <button class="btn sm" @click="startDaily">প্র্যাকটিস শুরু</button>
+        </div>
+        <div class="card step-card">
+          <span class="step-no">৩</span>
+          <h3><i class="fa-solid fa-file-pen"></i> নিজের প্রশ্নপত্র বানান</h3>
+          <p class="muted small">প্রশ্নে “পেপারে যোগ” চাপুন, নম্বর ঠিক করুন, তারপর প্রিন্ট বা PDF নিন — বিদ্যালয়ের নাম-সহ।</p>
+          <router-link class="btn sm" :to="{ name: 'builder' }">প্রশ্নপত্র খুলুন</router-link>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top questions -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <h2><i class="fa-solid fa-fire" style="color:var(--gold)"></i> সবচেয়ে গুরুত্বপূর্ণ প্রশ্ন</h2>
+          <p class="muted" style="margin:0">বোর্ডে সবচেয়ে বেশি আসা প্রশ্নগুলো — প্রশ্নে চাপ দিলে উত্তর দেখা যাবে</p>
+        </div>
+        <router-link class="btn ghost sm" :to="{ name: 'bank' }">সব দেখুন <i class="fa-solid fa-arrow-right"></i></router-link>
+      </div>
+      <div class="top-q-grid">
+        <router-link v-for="q in top" :key="q.id" class="card topq" :to="{ name: 'question', params: { id: q.id } }">
+          <span class="badge gray">{{ q.subject_name || '' }}</span>
+          <span class="topq-text">{{ q.question_bn }}</span>
+          <span class="tiny muted">
+            <i class="fa-solid fa-bullseye"></i>
+            <template v-if="(q.board_years || []).length">বোর্ড: {{ q.board_years.map(num).join(', ') }}</template>
+            <template v-else>{{ q.chapter_title || '' }}</template>
+          </span>
+        </router-link>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-band">
       <div>
-        <h1>{{ greet }} <i class="fa-solid fa-hand-sparkles" style="color:var(--gold)"></i></h1>
-        <p class="muted" style="margin:0">আজ {{ num(ui.practiceLog.length) }}টি প্রশ্ন প্র্যাকটিস করেছেন · স্ট্রিক {{ num(streakDays()) }} দিন</p>
+        <h2>আজই পড়া শুরু করুন</h2>
+        <p>কোনো রেজিস্ট্রেশন লাগবে না। শিক্ষকরা সাইন ইন করে প্রশ্ন-উত্তর যোগ করতে পারবেন।</p>
       </div>
       <div class="row">
-        <button class="btn" @click="$router.push({ name: 'insights' })"><i class="fa-solid fa-chart-simple"></i> ইনসাইটস</button>
-        <button class="btn primary" @click="$router.push({ name: 'bank' })"><i class="fa-solid fa-book-open"></i> ব্যাংক খুলুন</button>
+        <button class="btn" @click="startDaily"><i class="fa-solid fa-brain"></i> প্র্যাকটিস শুরু করুন</button>
+        <router-link class="btn" :to="{ name: 'account' }"><i class="fa-solid fa-chalkboard-user"></i> শিক্ষক সাইন ইন</router-link>
       </div>
-    </div>
-
-    <div v-if="showHelp" class="help-card mb">
-      <div class="spread">
-        <h3><i class="fa-solid fa-circle-info"></i> কীভাবে ব্যবহার করবেন?</h3>
-        <button class="help-dismiss" @click="dismissHelp">আর দেখাবেন না</button>
-      </div>
-      <div class="help-steps">
-        <button class="help-step" @click="goBank">
-          <span class="n">১</span>
-          <span><b>প্রশ্ন খুঁজুন</b><span>উপরের সার্চে লিখুন, বা বিষয় বেছে নিন — প্রশ্নে চাপ দিলে উত্তর দেখা যাবে।</span></span>
-        </button>
-        <button class="help-step" @click="emitQuickPractice('mixed')">
-          <span class="n">২</span>
-          <span><b>প্র্যাকটিস করুন</b><span>ফ্ল্যাশকার্ডে প্রশ্ন দেখে নিজেকে গ্রেড দিন — দুর্বল প্রশ্ন আবার আসবে।</span></span>
-        </button>
-        <button class="help-step" @click="$router.push({ name: 'builder' })">
-          <span class="n">৩</span>
-          <span><b>প্রশ্নপত্র বানান</b><span>প্রশ্নে “পেপারে যোগ” চাপুন, তারপর প্রিন্ট বা PDF নিন।</span></span>
-        </button>
-      </div>
-    </div>
-
-    <div class="grid stat-grid">
-      <div class="card stat"><span class="ic"><i class="fa-solid fa-book-open"></i></span><div class="num">{{ num(all.length) }}</div><div class="lbl">মোট প্রশ্ন</div></div>
-      <div class="card stat"><span class="ic"><i class="fa-solid fa-bullseye"></i></span><div class="num">{{ num(board.length) }}</div><div class="lbl">বোর্ড প্রশ্ন</div></div>
-      <div class="card stat"><span class="ic"><i class="fa-solid fa-star"></i></span><div class="num">{{ num(all.filter(q => q.importance_tier === 'top').length) }}</div><div class="lbl">অতি গুরুত্বপূর্ণ</div></div>
-      <div class="card stat"><span class="ic"><i class="fa-solid fa-brain"></i></span><div class="num">{{ num(masteryAll) }}%</div><div class="lbl">মাস্টারি</div></div>
-    </div>
-
-    <h2>বিষয় বেছে নিন</h2>
-    <div class="grid subj-grid">
-      <div v-for="s in ui.subjects" :key="s.id" class="card subj-card" :style="{ '--sc': s.color || '#4f46e5' }" @click="emitPickSubject(s.id)">
-        <div class="row spread">
-          <span class="big"><i class="fa-solid" :class="`fa-${iconName(s)}`"></i></span>
-          <span class="badge">{{ num(studentCount(s.id)) }} প্রশ্ন</span>
-        </div>
-        <h3>{{ s.name_bn }}</h3>
-        <p class="muted small" style="margin:.2rem 0">{{ s.name_en || '' }} · {{ num(boardCount(s.id)) }}টি বোর্ড প্রশ্ন</p>
-        <div class="progress"><i :style="{ width: subjectMastery(s.id) + '%' }"></i></div>
-        <p class="tiny muted" style="margin:.3rem 0 0">মাস্টারি {{ num(subjectMastery(s.id)) }}%</p>
-      </div>
-    </div>
-
-    <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-      <div class="card">
-        <h3><i class="fa-solid fa-chart-line"></i> সালভিত্তিক বোর্ড প্রশ্ন</h3>
-        <div class="bars">
-          <div v-for="[y, c] in yearRows" :key="y" class="bar-row">
-            <span>{{ num(y) }}</span>
-            <div class="bar-track"><div class="bar-fill" :style="{ width: Math.round(c / maxYear * 100) + '%' }"></div></div>
-            <b>{{ num(c) }}</b>
-          </div>
-          <p v-if="!yearRows.length" class="muted">তথ্য নেই</p>
-        </div>
-      </div>
-      <div class="card">
-        <h3><i class="fa-solid fa-bolt"></i> দ্রুত অ্যাকশন</h3>
-        <div class="grid" style="grid-template-columns:1fr 1fr">
-          <button class="btn" @click="emitQuickPractice('board')"><i class="fa-solid fa-bullseye"></i> বোর্ড রিভিশন</button>
-          <button class="btn" @click="emitQuickPractice('weak')"><i class="fa-solid fa-arrow-rotate-left"></i> দুর্বল প্রশ্ন</button>
-          <button class="btn" @click="$router.push({ name: 'builder' })"><i class="fa-solid fa-file-pen"></i> প্রশ্নপত্র তৈরি</button>
-          <button class="btn" @click="$router.push({ name: 'create' })"><i class="fa-solid fa-circle-plus"></i> নতুন প্রশ্ন</button>
-          <button class="btn" @click="$router.push({ name: 'saved' })"><i class="fa-solid fa-star"></i> সাজেশন তালিকা</button>
-          <button class="btn" @click="$router.push({ name: 'insights' })"><i class="fa-solid fa-chart-simple"></i> বিশ্লেষণ</button>
-        </div>
-      </div>
-    </div>
-
-    <h2><i class="fa-solid fa-fire"></i> সবচেয়ে গুরুত্বপূর্ণ প্রশ্ন</h2>
-    <p class="muted small" style="margin:-.3rem 0 .7rem">প্রশ্নে চাপ দিলে উত্তর দেখতে পারবেন</p>
-    <div class="grid">
-      <QuestionCard v-for="(q, i) in top" :key="q.id" :q="q" :index="i" />
-    </div>
+    </section>
   </div>
 </template>

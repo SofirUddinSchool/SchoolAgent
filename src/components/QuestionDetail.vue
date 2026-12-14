@@ -6,7 +6,9 @@ import { TIER, TYPE, answerHTML, confirmDlg, copyText, esc, highlight, typeLabel
 import { tierStars } from '@/lib/icons';
 import { crumbText, formatQuestion, mastery, qById } from '@/lib/queries';
 import { closeQuestion, openQuestion, startPractice, toggleInPaper } from '@/lib/actions';
-import { router } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
 
 const q = computed(() => (ui.detailId ? qById(ui.detailId) : undefined));
 const related = computed(() =>

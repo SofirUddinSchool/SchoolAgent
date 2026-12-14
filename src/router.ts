@@ -1,9 +1,10 @@
-import { createRouter, createWebHashHistory } from 'vue-router';
+import { createRouter, createMemoryHistory, createWebHistory, type RouterHistory } from 'vue-router';
 import { ui } from '@/lib/state';
 
-const routes = [
+export const routes = [
   { path: '/', name: 'home', component: () => import('./views/HomeView.vue') },
   { path: '/bank', name: 'bank', component: () => import('./views/BankView.vue') },
+  { path: '/q/:id', name: 'question', component: () => import('./views/QuestionView.vue') },
   { path: '/practice', name: 'practice', component: () => import('./views/PracticeView.vue') },
   { path: '/builder', name: 'builder', component: () => import('./views/BuilderView.vue') },
   { path: '/saved', name: 'saved', component: () => import('./views/SavedView.vue') },
@@ -22,17 +23,20 @@ const routes = [
 
 export const ROUTES = routes.map(r => r.name as string).filter(Boolean);
 
-export const router = createRouter({
-  history: createWebHashHistory(),
-  routes,
-  scrollBehavior: () => ({ top: 0 }),
-});
-
-router.afterEach(to => {
-  ui.route = String(to.name || 'home');
-  ui.sidebarOpen = false;
-});
-
-export function go(name: string): void {
-  void router.push({ name });
+/* One router factory for both sides:
+   - browser: clean history URLs (no #) after hydration
+   - server:  memory history positioned at the requested path            */
+export function createAppRouter(history?: RouterHistory) {
+  const h = history || (typeof window !== 'undefined' ? createWebHistory() : createMemoryHistory());
+  const router = createRouter({
+    history: h,
+    routes,
+    scrollBehavior: (to, from, saved) => { if (typeof window === 'undefined') return undefined; return saved || { top: 0 }; },
+  });
+  router.afterEach(to => {
+    ui.route = String(to.name || 'home');
+    ui.sidebarOpen = false;
+  });
+  return router;
 }
+

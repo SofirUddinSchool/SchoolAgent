@@ -6,17 +6,30 @@
 <meta name="theme-color" content="#4f46e5" />
 <meta name="description" content="My School — Subject Question Intelligence. Find, create and build exam questions from your school subject question bank." />
 <title>My School · Subject Question Intelligence</title>
-<link rel="icon" href="assets/icon-192.png" />
-<link rel="apple-touch-icon" href="assets/icon-192.png" />
-<link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="assets/fonts/Mekholi-Regular.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="preload" href="assets/fonts/Mekholi-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="icon" href="/assets/icon-192.png" />
+<link rel="apple-touch-icon" href="/assets/icon-192.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="preload" href="/assets/fonts/Mekholi-Regular.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/assets/fonts/Mekholi-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
 <!-- Font Awesome Free via CDN (all.min.css — solid, regular, brands) -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
       referrerpolicy="no-referrer" />
+<script>
+  /* apply saved theme before first paint; redirect old #/hash links to clean URLs */
+  (function () {
+    try {
+      var t = localStorage.getItem('ms_theme');
+      var d = t ? JSON.parse(t) : null;
+      if (d === 'dark' || d === 'light') document.documentElement.dataset.theme = d;
+    } catch (e) {}
+    if (location.hash && location.hash.indexOf('#/') === 0) {
+      history.replaceState(null, '', location.pathname + location.hash.slice(1));
+    }
+  })();
+</script>
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/entry-client.ts"></script>
 </body>
 </html>

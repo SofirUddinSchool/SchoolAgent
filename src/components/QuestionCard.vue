@@ -6,8 +6,10 @@ import { DB } from '@/lib/db';
 import { highlight, typeLabel, copyText, TIER } from '@/lib/utils';
 import { tierStars } from '@/lib/icons';
 import { mastery, formatQuestion } from '@/lib/queries';
-import { openQuestion, toggleInPaper, startPractice } from '@/lib/actions';
-import { router } from '@/router';
+import { toggleInPaper, startPractice } from '@/lib/actions';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
 
 const props = defineProps<{ q: Question; index?: number }>();
 
@@ -18,6 +20,7 @@ const tier = computed(() => TIER[props.q.importance_tier || ''] || TIER.normal);
 const starsHtml = computed(() => tierStars(props.q.importance_tier));
 const expanded = ref(false);
 
+function openQ() { void router.push({ name: 'question', params: { id: props.q.id } }); }
 function practiceOne() {
   startPractice([props.q.id], 'single');
   void router.push({ name: 'practice' });
@@ -28,7 +31,7 @@ function practiceOne() {
   <article class="qcard" :data-qid="q.id">
     <div class="q-head">
       <div class="q-no">{{ num(q.q_no ?? (index ?? 0) + 1) }}</div>
-      <div class="q-text" @click="openQuestion(q.id)">
+      <div class="q-text" @click="openQ">
         <span v-html="highlight(q.question_bn, ui.filters.query)"></span>
         <div v-if="q.question_en" class="small muted" v-html="highlight(q.question_en, ui.filters.query)"></div>
       </div>
@@ -59,7 +62,7 @@ function practiceOne() {
     </div>
 
     <div class="q-primary-actions">
-      <button class="btn sm primary" @click="openQuestion(q.id)"><i class="fa-solid fa-eye"></i> উত্তর দেখুন</button>
+      <button class="btn sm primary" @click="openQ"><i class="fa-solid fa-eye"></i> উত্তর দেখুন</button>
       <button class="btn sm" :class="{ primary: inPaper }" @click="toggleInPaper(q.id)">
         <i v-if="inPaper" class="fa-solid fa-check"></i><i v-else class="fa-solid fa-circle-plus"></i>
         {{ inPaper ? 'পেপারে আছে' : 'পেপারে যোগ' }}

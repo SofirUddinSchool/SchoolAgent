@@ -7,7 +7,10 @@ import { DB } from '@/lib/db';
 import { LOADER } from '@/lib/loading';
 import { TYPE, answerText, download, toast } from '@/lib/utils';
 import { emitOpenAuth } from '@/lib/auth-ui';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const gate = computed(() => (!AUTH.isSignedIn() ? 'signin' : !AUTH.isAdmin() ? 'admin' : ''));
 

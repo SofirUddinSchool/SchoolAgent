@@ -8,7 +8,7 @@ import { timeAgo, toast, esc } from '@/lib/utils';
 import { subj } from '@/lib/queries';
 import { emitOpenAuth } from '@/lib/auth-ui';
 import SkeletonView from '@/components/SkeletonView.vue';
-import { go, router } from '@/router';
+import { useRouter } from 'vue-router';
 import { printHTML } from '@/lib/print';
 
 const gate = computed(() => (!AUTH.isSignedIn() ? 'signin' : !AUTH.isTeacher() ? 'role' : ''));
@@ -57,6 +57,9 @@ function printLesson(l: any) {
     <p class="tiny" style="margin-top:18px">My School · Teacher Assistant দিয়ে তৈরি</p>`);
 }
 import { ui } from '@/lib/state';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 const qText = (id: string) => ui.questions.find(q => q.id === id)?.question_bn || '';
 </script>
 

@@ -1,0 +1,13 @@
+import { createApp } from 'vue';
+import App from './App.vue';
+import { router } from './router';
+import './styles/main.css';
+
+createApp(App).use(router).mount('#app');
+
+/* PWA: register the offline shell worker in production only. */
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline shell optional */ });
+  });
+}

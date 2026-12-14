@@ -2,7 +2,7 @@
   "name": "My School — Subject Question Intelligence",
   "short_name": "My School",
   "description": "Find, create and build exam questions from your school subject question bank.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#4f46e5",

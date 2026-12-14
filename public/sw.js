@@ -1,17 +1,10 @@
-/* My School — offline service worker
-   Precaches the app shell; never caches API traffic (Supabase). */
-const CACHE = 'my-school-v11';
-const SHELL = [
-  './', './index.html', './css/icons.css', './css/style.css',
-  './js/config.js', './js/utils.js', './js/icons.js', './js/auth.js', './js/loading.js',
-  './js/db.js', './js/app.js', './js/studio.js', './js/auth-ui.js', './js/teacher.js', './js/answers.js',
-  './js/images.js', './js/editor.js',
-  './vendor/visual-weaver/visual-weaver.css', './vendor/visual-weaver/visual-weaver.umd.js',
-  './data/questions.json', './manifest.json',
-  './assets/icon-192.png', './assets/icon-512.png',
-  './assets/fonts/Mekholi-Regular.woff2', './assets/fonts/Mekholi-SemiBold.woff2',
-  './assets/fonts/Mekholi-Bold.woff2', './assets/fonts/fa-solid-900.woff2',
-];
+/* My School (Vue + Vite) — offline service worker.
+   Precaches the built shell (discovered from Vite's manifest) and serves
+   same-origin GETs cache-first; navigations are network-first so a new deploy
+   always wins when online, cache only as offline fallback.
+   Cross-origin requests (Supabase, Font Awesome CDN) are never touched. */
+const CACHE = 'my-school-vue-1';
+const SHELL = self.__SHELL__ || ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -33,12 +26,10 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;        // Supabase / fonts / CDN: straight to network
+  if (url.origin !== location.origin) return;
   if (url.pathname.includes('/rest/v1') || url.pathname.includes('/auth/v1')) return;
 
-  /* Navigations: network first so a new deploy is picked up immediately, cache
-     only as the offline fallback. Static assets: cache first, then network. */
-  const isDoc = req.mode === 'navigate' || (req.destination === 'document');
+  const isDoc = req.mode === 'navigate' || req.destination === 'document';
   if (isDoc) {
     e.respondWith(
       fetch(req).then(res => {

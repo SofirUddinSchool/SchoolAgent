@@ -4,7 +4,7 @@ import { ui, num } from '@/lib/state';
 import { sb } from '@/lib/supabase';
 import { AUTH } from '@/lib/auth';
 import { LOADER } from '@/lib/loading';
-import { fmtDate, timeAgo, toast, esc } from '@/lib/utils';
+import { fmtDate, timeAgo, download } from '@/lib/utils';
 import { emitOpenAuth } from '@/lib/auth-ui';
 import { openEditor } from '@/lib/actions';
 import SkeletonView from '@/components/SkeletonView.vue';
@@ -46,6 +46,8 @@ async function load() {
       sb!.from('lesson_plans').select('id,title,status,updated_at,class_name').order('updated_at', { ascending: false }).limit(5),
       sb!.from('teacher_records').select('kind,record_date,title,class_name').order('created_at', { ascending: false }).limit(5),
     ]);
+    const failed = [all, answered, board, top, custom, drafts, ps, ls, rs].find(result => result.error);
+    if (failed?.error) throw failed.error;
     counts.value = {
       total: all.count || 0, answered: answered.count || 0, board: board.count || 0,
       top: top.count || 0, custom: custom.count || 0, drafts: drafts.count || 0,
@@ -65,6 +67,11 @@ function goQuestions(patch: { answers?: string; status?: string }) {
   Object.assign(ui as any, { qmPatch: patch });
   window.dispatchEvent(new CustomEvent('ms:questions-filter', { detail: patch }));
   go('questions');
+}
+function exportProgress() {
+  const cell = (v: unknown) => { const text = String(v ?? ''); return `"${(/^[\s]*[=+@-]/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`; };
+  const rows = [['বিষয়', 'মোট প্রশ্ন', 'উত্তর লেখা', 'উত্তর বাকি'], ...perSubject.value.map(s => [s.name_bn, s.total, s.answered, Math.max(0, (s.total || 0) - (s.answered || 0))])];
+  download('answer-progress.csv', '\ufeff' + rows.map(row => row.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
 }
 const statusLabel = (s: string) => s === 'ready' ? 'প্রস্তুত' : s === 'taught' ? 'পড়ানো হয়েছে' : 'খসড়া';
 const statusCls = (s: string) => s === 'ready' ? 'green' : s === 'taught' ? '' : 'gray';
@@ -98,9 +105,10 @@ const statusCls = (s: string) => s === 'ready' ? 'green' : s === 'taught' ? '' :
     </div>
 
     <template v-else>
-      <div class="view-head">
+      <div class="view-head admin-welcome">
         <div>
-          <h1><i class="fa-solid fa-gauge"></i> ড্যাশবোর্ড</h1>
+          <span class="admin-eyebrow">SCHOOL MANAGEMENT / OVERVIEW</span>
+          <h1>স্বাগতম, {{ AUTH.displayName() }}</h1>
           <p class="muted" style="margin:0">প্রশ্ন, উত্তর ও কনটেন্ট ব্যবস্থাপনা — <b>{{ AUTH.displayName() }}</b></p>
         </div>
         <div class="row">
@@ -108,6 +116,23 @@ const statusCls = (s: string) => s === 'ready' ? 'green' : s === 'taught' ? '' :
           <button class="btn primary" @click="openEditor()"><i class="fa-solid fa-circle-plus"></i> নতুন প্রশ্ন</button>
         </div>
       </div>
+
+      <section class="card admin-shortcuts">
+        <div><h3>সব ম্যানেজমেন্ট টুলস</h3><p class="muted small">স্কুলের কনটেন্ট ও ক্লাসের কাজ এক জায়গায় পরিচালনা করুন।</p></div>
+        <div class="admin-shortcut-grid">
+          <button v-for="item in [
+            { name: 'questions', icon: 'fa-list-check', label: 'প্রশ্ন ও উত্তর', desc: 'সম্পাদনা ও পর্যালোচনা' },
+            { name: 'answers', icon: 'fa-file-import', label: 'উত্তর আপলোড', desc: 'CSV বা JSON ইমপোর্ট' },
+            { name: 'create', icon: 'fa-circle-plus', label: 'প্রশ্ন তৈরি', desc: 'প্রশ্ন, বিষয় ও অধ্যায়' },
+            { name: 'lessons', icon: 'fa-book-open-reader', label: 'লেসন প্ল্যান', desc: 'পরিকল্পনা ও পাঠদান' },
+            { name: 'tools', icon: 'fa-chalkboard-user', label: 'ক্লাস টুলস', desc: 'রুটিন, উপস্থিতি ও নম্বর' },
+            { name: 'builder', icon: 'fa-file-pen', label: 'প্রশ্নপত্র', desc: 'প্রশ্নপত্র তৈরি ও প্রিন্ট' },
+            { name: 'account', icon: 'fa-shield-halved', label: 'অ্যাকাউন্ট', desc: 'প্রোফাইল ও নিরাপত্তা' }
+          ]" :key="item.name" class="admin-shortcut" @click="go(item.name)">
+            <i class="fa-solid" :class="item.icon"></i><span><b>{{ item.label }}</b><small>{{ item.desc }}</small></span>
+          </button>
+        </div>
+      </section>
 
       <div class="grid stat-grid">
         <div class="card stat"><span class="ic"><i class="fa-solid fa-book-open"></i></span><div class="num">{{ num(counts.total) }}</div><div class="lbl">মোট প্রশ্ন</div></div>
@@ -119,7 +144,7 @@ const statusCls = (s: string) => s === 'ready' ? 'green' : s === 'taught' ? '' :
       </div>
 
       <div class="card mt">
-        <div class="spread"><h3 style="margin:0"><i class="fa-solid fa-chart-line"></i> উত্তর লেখার অগ্রগতি</h3><b>{{ num(pct) }}%</b></div>
+        <div class="spread"><h3 style="margin:0"><i class="fa-solid fa-chart-line"></i> উত্তর লেখার অগ্রগতি</h3><div class="row"><b>{{ num(pct) }}%</b><button class="btn sm" :disabled="!perSubject.length" @click="exportProgress"><i class="fa-solid fa-download"></i> রিপোর্ট CSV</button></div></div>
         <div class="progress mt"><i :style="{ width: pct + '%' }"></i></div>
         <div class="bars mt">
           <div v-for="s in perSubject" :key="s.subject_id || s.name_bn" class="bar-row">

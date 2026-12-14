@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /* After the client build, inline the emitted asset list into dist/client/sw.js
@@ -11,6 +11,11 @@ function serviceWorkerPlugin(): Plugin {
     name: 'my-school-sw',
     apply: 'build',
     closeBundle() {
+      /* Rename the SPA template so Vercel's filesystem handler does not serve
+         it for "/" — the SSR function must handle every page URL. */
+      const shell = resolve(__dirname, 'dist/client/index.html');
+      const shellOut = resolve(__dirname, 'dist/client/_shell.html');
+      if (existsSync(shell)) { try { renameSync(shell, shellOut); } catch { /* ignore */ } }
       const out = resolve(__dirname, 'dist/client');
       const swPath = resolve(out, 'sw.js');
       const manifestPath = resolve(out, '.vite/manifest.json');

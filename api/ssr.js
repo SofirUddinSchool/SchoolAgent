@@ -12,9 +12,9 @@ export default async function handler(req, res) {
     /* static assets / API are handled by Vercel before this function */
     let template = '';
     const candidates = [
+      path.join(root, 'dist', 'client', '_shell.html'),
       path.join(root, 'dist', 'client', 'index.html'),
       path.join(root, 'dist', 'index.html'),
-      path.join(root, 'index.html'),
     ];
     for (const c of candidates) {
       try { template = await readFile(c, 'utf8'); break; } catch { /* next */ }
@@ -40,7 +40,8 @@ export default async function handler(req, res) {
     console.error('SSR failed', e);
     try {
       const root = process.cwd();
-      const fallback = await readFile(path.join(root, 'dist', 'client', 'index.html'), 'utf8')
+      const fallback = await readFile(path.join(root, 'dist', 'client', '_shell.html'), 'utf8')
+        .catch(() => readFile(path.join(root, 'dist', 'client', 'index.html'), 'utf8'))
         .catch(() => readFile(path.join(root, 'dist', 'index.html'), 'utf8'));
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/html; charset=utf-8');

@@ -15,6 +15,8 @@ import { DB } from '@/lib/db';
 import { authState } from '@/lib/auth';
 import { snapshotState } from '@/lib/ssr-state';
 import { makeServerSupabase } from '@/supabase-ssr';
+import { createClient } from '@supabase/supabase-js';
+import { APP_CONFIG } from '@/config';
 import { normalizeQuestions, readBundledBank } from '@/server-bank';
 import type { Chapter, Question, Subject } from '@/types';
 
@@ -27,27 +29,31 @@ interface CacheEntry { at: number; questions: Question[]; subjects: Subject[]; c
 let bankCache: CacheEntry | null = null;
 const TTL = 60_000;
 
-async function loadBankForServer(ctx: RenderCtx): Promise<{ questions: Question[]; subjects: Subject[]; chapters: Chapter[] }> {
-  if (bankCache && Date.now() - bankCache.at < TTL) return bankCache;
+async function loadBankForServer(): Promise<{ questions: Question[]; subjects: Subject[]; chapters: Chapter[] }> {
+  if (bankCache && Date.now() - bankCache.at < TTL && bankCache.questions.length) return bankCache;
   let questions: Question[] = [];
   let subjects: Subject[] = [];
   let chapters: Chapter[] = [];
   try {
-    const { sb } = makeServerSupabase(ctx.req, ctx.res);
+    /* Plain anon client — bank reads never depend on the visitor's cookies. */
+    const sb = createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const [qRes, sRes, cRes] = await Promise.all([
       sb.from('questions').select('*').eq('is_published', true).order('created_at', { ascending: true }).limit(3000),
       sb.from('subjects').select('*').order('sort_order'),
       sb.from('chapters').select('*').order('sort_order'),
     ]);
+    if (qRes.error) console.error('SSR questions read failed', qRes.error.message);
     if (qRes.data?.length) questions = normalizeQuestions(qRes.data);
     if (sRes.data?.length) subjects = sRes.data as Subject[];
     if (cRes.data?.length) chapters = cRes.data as Chapter[];
-  } catch { /* fall through to bundled bank */ }
+  } catch (e) { console.error('SSR supabase bank read failed', e); }
 
   if (!questions.length) {
     try {
-      questions = normalizeQuestions(await readBundledBank());
-    } catch { /* offline build */ }
+      const raw = await readBundledBank();
+      questions = normalizeQuestions(raw);
+      console.error('SSR using bundled bank:', questions.length);
+    } catch (e) { console.error('SSR bundled bank read failed', e); }
   }
   if (!subjects.length) {
     const sMap = new Map<string, Subject>();
@@ -62,8 +68,9 @@ async function loadBankForServer(ctx: RenderCtx): Promise<{ questions: Question[
     q.subject_name = subjects.find(s => s.id === q.subject_id)?.name_bn || q.subject_name || q.subject_id;
     q.chapter_title = chapters.find(c => c.id === q.chapter_id)?.title_bn || q.chapter_title || '';
   });
-  bankCache = { at: Date.now(), questions, subjects, chapters };
-  return bankCache;
+  /* Never cache an empty bank (a transient failure must not stick). */
+  if (questions.length) bankCache = { at: Date.now(), questions, subjects, chapters };
+  return { questions, subjects, chapters };
 }
 
 const PAGE_TITLES: Record<string, string> = {
@@ -92,7 +99,7 @@ export async function render(url: string, ctx: RenderCtx, origin = ''): Promise<
   } catch { /* guest render */ }
 
   /* Bank data for this render. */
-  const bank = await loadBankForServer(ctx);
+  const bank = await loadBankForServer();
   /* Answers are large HTML blobs: strip them from the SSR payload. The
      browser fetches the full bank right after hydration (DB.loadBank), which
      also avoids any server/client HTML-sanitiser mismatch. */

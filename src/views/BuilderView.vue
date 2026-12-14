@@ -15,6 +15,12 @@ const defaultSections = (): PaperSection[] => [
 const sections = computed(() => ui.paper.sections?.length ? ui.paper.sections : defaultSections());
 const activeSection = ref('a');
 const search = ref('');
+const chapterId = ref('all');
+const chapters = computed(() => ui.chapters
+  .filter(c => ui.paper.subjectId === 'all' || c.subject_id === ui.paper.subjectId)
+  .slice().sort((a, b) => a.subject_id.localeCompare(b.subject_id) || a.chapter_num - b.chapter_num));
+// Changing subject (including loading a saved paper) must not retain an unrelated chapter.
+watch(() => ui.paper.subjectId, () => { chapterId.value = 'all'; }, { flush: 'sync' });
 const type = ref('all');
 const autoCount = ref(10);
 const showSaved = ref(false);
@@ -40,10 +46,11 @@ function initializePaper() {
 onMounted(() => { initializePaper(); initialized.value = true; });
 watch(() => ui.paper, () => { if (initialized.value) savePaperState(); }, { deep: true });
 
-const pool = computed(() => filterQuestions({
-  subjectId: ui.paper.subjectId, chapterId: 'all', query: search.value, type: type.value, tier: 'all',
+const matchingQuestions = computed(() => filterQuestions({
+  subjectId: ui.paper.subjectId, chapterId: chapterId.value, query: search.value, type: type.value, tier: 'all',
   year: 'all', boardOnly: false, extraOnly: false, starredOnly: false, sort: 'importance',
-}).filter(q => !ui.paper.items.some(it => it.qid === q.id)).slice(0, 80));
+}).filter(q => !ui.paper.items.some(it => it.qid === q.id)));
+const pool = computed(() => matchingQuestions.value.slice(0, 80));
 const sectionsWithItems = computed(() => sections.value.map(section => ({ section, items: ui.paper.items.filter(item => sectionFor(item) === section.id) })));
 function questionNumber(sectionIndex: number, itemIndex: number) {
   return sectionsWithItems.value.slice(0, sectionIndex).reduce((n, s) => n + s.items.length, 0) + itemIndex + 1;
@@ -140,12 +147,18 @@ async function delPaper(id: string) { if (await confirmDlg('সংরক্ষ�
         <div v-show="showPool" class="pool-body">
           <label class="f">সংরক্ষিত পেপারের নাম</label><input v-model="ui.paper.title" class="input" placeholder="পেপারের নাম" />
           <label class="f">পেপারের বিভাগ</label><select v-model="activeSection" class="input"><option v-for="s in sections" :key="s.id" :value="s.id">{{ s.heading || 'বিভাগ' }}</option></select>
-          <label class="f">বিষয়</label><select class="input" :value="ui.paper.subjectId" @change="updateSubject"><option value="all">সব বিষয়</option><option v-for="s in ui.subjects" :key="s.id" :value="s.id">{{ s.name_bn }}</option></select>
+          <label class="f" for="builder-subject">বিষয়</label><select id="builder-subject" class="input" :value="ui.paper.subjectId" @change="updateSubject"><option value="all">সব বিষয়</option><option v-for="s in ui.subjects" :key="s.id" :value="s.id">{{ s.name_bn }}</option></select>
+          <label class="f" for="builder-chapter">অধ্যায়</label>
+          <select id="builder-chapter" v-model="chapterId" class="input" :disabled="!chapters.length">
+            <option value="all">সব অধ্যায়</option>
+            <option v-for="chapter in chapters" :key="chapter.id" :value="chapter.id">{{ ui.paper.subjectId === 'all' ? (subj(chapter.subject_id)?.name_bn || '') + ' — ' : '' }}{{ chapter.title_bn }}</option>
+          </select>
+          <p v-if="!chapters.length" class="tiny muted">এই বিষয়ের কোনো অধ্যায় পাওয়া যায়নি।</p>
           <label class="f">প্রশ্ন খুঁজুন</label><input v-model="search" class="input" type="search" placeholder="প্রশ্ন লিখে খুঁজুন…" />
           <label class="f">প্রশ্নের ধরন</label><select v-model="type" class="input"><option value="all">সব ধরনের প্রশ্ন</option><option v-for="(v, k) in TYPE" :key="k" :value="k">{{ v.label }}</option></select>
           <div class="auto-add row mt"><label class="tiny" for="auto-count">কয়টি</label><input id="auto-count" v-model.number="autoCount" class="input" type="number" min="1" max="80" /><button class="btn sm" @click="addMatching">ফলাফল থেকে যোগ</button></div>
           <button class="btn w-full mt" @click="addBlank"><i class="fa-solid fa-pen"></i> নিজের প্রশ্ন লিখুন</button>
-          <p class="tiny muted">প্রথম {{ num(80) }}টি ফলাফল দেখানো হচ্ছে। খুঁজে নির্দিষ্ট করুন।</p>
+          <p class="tiny muted">{{ num(matchingQuestions.length) }}টি প্রশ্ন পাওয়া গেছে<span v-if="matchingQuestions.length > 80"> · প্রথম {{ num(80) }}টি দেখানো হচ্ছে</span>।</p>
           <div class="pool-list"><div v-for="q in pool" :key="q.id" class="pool-question"><span>{{ q.question_bn }}</span><button class="btn sm" :aria-label="`প্রশ্ন যোগ করুন: ${q.question_bn}`" @click="addQuestion(q.id)"><i class="fa-solid fa-plus"></i></button></div><p v-if="!pool.length" class="tiny muted">কোনো প্রশ্ন পাওয়া যায়নি।</p></div>
         </div>
       </aside>

@@ -15,8 +15,19 @@ const PAPER_DEFAULT: Paper = {
   className: 'নবম শ্রেণি', time: '২ ঘণ্টা ৩০ মিনিট', subjectId: 'all', items: [],
 };
 
+/* SSR-safe small storage helpers: on the server there is no localStorage. */
+export const memStore: Record<string, string> = {};
+export function lsGet(k: string): string | null {
+  if (typeof window === 'undefined') return memStore[k] ?? null;
+  try { return localStorage.getItem(k); } catch { return null; }
+}
+export function lsSet(k: string, v: string): void {
+  if (typeof window === 'undefined') { memStore[k] = v; return; }
+  try { localStorage.setItem(k, v); } catch { /* quota */ }
+}
+
 const storedPaper = (() => {
-  try { return JSON.parse(localStorage.getItem('ms_paper') || 'null') as Partial<Paper> | null; }
+  try { return JSON.parse(lsGet('ms_paper') || 'null') as Partial<Paper> | null; }
   catch { return null; }
 })();
 
@@ -24,8 +35,8 @@ export const ui = reactive({
   route: 'home',
   sidebarOpen: false,
   ready: false,
-  theme: (localStorage.getItem('ms_theme') || 'light') as 'light' | 'dark',
-  bnNums: localStorage.getItem('ms_bn') !== '0',
+  theme: (lsGet('ms_theme') || 'light') as 'light' | 'dark',
+  bnNums: lsGet('ms_bn') !== '0',
   filters: {
     subjectId: 'all', chapterId: 'all', query: '',
     type: 'all', tier: 'all', year: 'all' as string | number,
@@ -44,21 +55,21 @@ export const ui = reactive({
   queueLen: 0,
   remoteError: null as unknown,
   detailId: null as string | null,
-  editorId: null as string | null | undefined, // undefined = closed, null = new
+  editorId: undefined as string | null | undefined, // undefined = closed, null = new
   authOpen: false as false | 'in' | 'up' | 'reset',
 });
 
 export const num = (n: unknown): string => (ui.bnNums ? toBn(n) : String(n ?? ''));
 
 export function savePaperState(): void {
-  try { localStorage.setItem('ms_paper', JSON.stringify(ui.paper)); } catch { /* ignore */ }
+  lsSet('ms_paper', JSON.stringify(ui.paper));
 }
 
 watch(() => ui.theme, t => {
-  document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('ms_theme', t); } catch { /* ignore */ }
+  if (typeof document !== 'undefined') document.documentElement.dataset.theme = t;
+  lsSet('ms_theme', t);
 }, { immediate: true });
 
 watch(() => ui.bnNums, v => {
-  try { localStorage.setItem('ms_bn', v ? '1' : '0'); } catch { /* ignore */ }
+  lsSet('ms_bn', v ? '1' : '0');
 }, { immediate: true });

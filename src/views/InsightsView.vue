@@ -3,7 +3,9 @@ import { computed } from 'vue';
 import { ui, num } from '@/lib/state';
 import { mastery, subjectMastery } from '@/lib/queries';
 import { openQuestion } from '@/lib/actions';
-import { router } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
 
 const all = computed(() => ui.questions);
 const board = computed(() => all.value.filter(q => q.board_count > 0));

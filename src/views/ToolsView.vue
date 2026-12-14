@@ -6,7 +6,10 @@ import { AUTH } from '@/lib/auth';
 import { LOADER } from '@/lib/loading';
 import { fmtDate, toast } from '@/lib/utils';
 import { emitOpenAuth } from '@/lib/auth-ui';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const gate = computed(() => (!AUTH.isSignedIn() ? 'signin' : !AUTH.isTeacher() ? 'role' : ''));
 

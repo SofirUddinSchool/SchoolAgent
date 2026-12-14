@@ -222,7 +222,10 @@ function walk(n: Node): Node | null {
 const looksLikeHTML = (s: unknown) => /<\/?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?\/?>/.test(String(s || ''));
 
 export function renderAnswerHTML(text: unknown): string {
+  /* SSR: the sanitiser needs a DOM; answers reach the browser via the client
+     bank fetch (not part of the SSR payload), so the server never sees HTML. */
   const src = String(text ?? '');
+  if (typeof document === 'undefined') return esc(src);
   if (!looksLikeHTML(src)) return answerTextHTML(src);
   const doc = new DOMParser().parseFromString(`<body>${fixGlyphs(src)}</body>`, 'text/html');
   const out = document.createElement('div');

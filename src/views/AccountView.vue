@@ -5,7 +5,10 @@ import type { Profile } from '@/types';
 import { LOADER } from '@/lib/loading';
 import { toast } from '@/lib/utils';
 import { emitOpenAuth } from '@/lib/auth-ui';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const p = computed<Partial<Profile>>(() => AUTH.profile || {});
 const role = computed(() => p.value.role || 'teacher');

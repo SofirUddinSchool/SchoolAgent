@@ -4,7 +4,10 @@ import { ui } from '@/lib/state';
 import { AUTH } from '@/lib/auth';
 import { LOADER } from '@/lib/loading';
 import { toast } from '@/lib/utils';
-import { go } from '@/router';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+const go = (name: string): void => { void router.push({ name }); };
 
 const modes = ['in', 'up', 'reset'] as const;
 type Mode = typeof modes[number];

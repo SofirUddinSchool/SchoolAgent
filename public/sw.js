@@ -3,8 +3,8 @@
    same-origin GETs cache-first; navigations are network-first so a new deploy
    always wins when online, cache only as offline fallback.
    Cross-origin requests (Supabase, Font Awesome CDN) are never touched. */
-const CACHE = 'my-school-vue-1';
-const SHELL = self.__SHELL__ || ['./', './index.html', './manifest.webmanifest'];
+const CACHE = 'my-school-vue-2';
+const SHELL = self.__SHELL__ || ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -31,11 +31,13 @@ self.addEventListener('fetch', e => {
 
   const isDoc = req.mode === 'navigate' || req.destination === 'document';
   if (isDoc) {
+    /* Pages are server-rendered; always go to the network first, keep the
+       last good copy only for offline use. */
     e.respondWith(
       fetch(req).then(res => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./offline-shell', copy)); }
         return res;
-      }).catch(() => caches.match('./index.html'))
+      }).catch(() => caches.match('./offline-shell').then(hit => hit || caches.match('/')))
     );
     return;
   }
@@ -43,6 +45,6 @@ self.addEventListener('fetch', e => {
     caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match('./index.html')))
+    }).catch(() => caches.match('/')))
   );
 });

@@ -65,7 +65,11 @@ export interface Bookmark {
 export interface PaperItem {
   qid: string;
   marks: number;
+  text?: string;
+  sectionId?: string;
 }
+
+export interface PaperSection { id: string; heading: string; }
 
 export interface Paper {
   id?: string;
@@ -76,6 +80,10 @@ export interface Paper {
   time: string;
   subjectId: string;
   items: PaperItem[];
+  sections?: PaperSection[];
+  instructions?: string;
+  subjectText?: string;
+  fullMarks?: string;
   gen_very_short?: number;
   gen_short?: number;
   gen_broad?: number;

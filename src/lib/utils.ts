@@ -1,6 +1,7 @@
 /* ==========================================================================
    Small helpers shared by every view.
    ========================================================================== */
+import { reactive } from 'vue';
 import type { BaseType, Question, Tier } from '@/types';
 
 export const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -342,11 +343,11 @@ export function download(name: string, content: string, type = 'text/plain;chars
 export type ToastKind = 'info' | 'ok' | 'err';
 export interface ToastItem { id: number; msg: string; kind: ToastKind; show: boolean }
 let toastSeq = 0;
-export const toasts = { list: [] as ToastItem[] };
+export const toasts = reactive({ list: [] as ToastItem[] });
 
 export function toast(msg: string, kind: ToastKind = 'info'): void {
   const id = ++toastSeq;
-  const item: ToastItem = { id, msg, kind, show: false };
+  const item = reactive<ToastItem>({ id, msg, kind, show: false });
   toasts.list.push(item);
   setTimeout(() => { item.show = true; }, 16);
   setTimeout(() => {
@@ -361,7 +362,7 @@ export function toast(msg: string, kind: ToastKind = 'info'): void {
 /* ---------------------------------------------------------------- confirm
    Promise-based confirm dialog rendered by <ConfirmHost />. */
 export interface ConfirmReq { title: string; body: string; okLabel: string; resolve: (v: boolean) => void }
-export const confirmState: { current: ConfirmReq | null } = { current: null };
+export const confirmState = reactive<{ current: ConfirmReq | null }>({ current: null });
 
 export function confirmDlg(title: string, body: string, okLabel = 'হ্যাঁ'): Promise<boolean> {
   return new Promise(res => {

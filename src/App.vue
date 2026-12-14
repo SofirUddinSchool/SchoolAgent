@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { router, go } from '@/router';
+import { ui, num } from '@/lib/state';
+import { DB } from '@/lib/db';
+import { AUTH } from '@/lib/auth';
+import { AUTH_UI_HANDLE } from '@/lib/auth-ui';
+import { LOADER } from '@/lib/loading';
+import { RICH_EDITOR } from '@/lib/editor';
+import { debounce, esc } from '@/lib/utils';
+import AuthDialog from '@/components/AuthDialog.vue';
+import QuestionDetail from '@/components/QuestionDetail.vue';
+import QuestionEditorModal from '@/components/QuestionEditorModal.vue';
+import ConfirmHost from '@/components/ConfirmHost.vue';
+import ToastHost from '@/components/ToastHost.vue';
+import LoaderBar from '@/components/LoaderBar.vue';
+import PrintSheet from '@/components/PrintSheet.vue';
+
+const route = useRoute();
+const authDlg = ref<InstanceType<typeof AuthDialog> | null>(null);
+const searchText = ref('');
+
+const nav = computed(() => [
+  { name: 'home', label: 'হোম', icon: 'fa-house', badge: '' },
+  { name: 'bank', label: 'প্রশ্নব্যাংক', icon: 'fa-book-open', badge: num(ui.questions.length) },
+  { name: 'practice', label: 'প্র্যাকটিস', icon: 'fa-brain', badge: num(ui.practiceLog.length) },
+  { name: 'builder', label: 'প্রশ্নপত্র বিল্ডার', icon: 'fa-file-pen', badge: num(ui.paper.items.length) },
+  { name: 'saved', label: 'সংরক্ষিত', icon: 'fa-star', badge: num(ui.bookmarks.length) },
+  { name: 'insights', label: 'ইনসাইটস', icon: 'fa-chart-simple', badge: '' },
+  { name: 'create', label: 'প্রশ্ন তৈরি', icon: 'fa-circle-plus', badge: '' },
+]);
+const staffNav = computed(() => [
+  { name: 'dashboard', label: 'ড্যাশবোর্ড', icon: 'fa-gauge', adminOnly: true },
+  { name: 'questions', label: 'প্রশ্ন ও উত্তর', icon: 'fa-list-check', adminOnly: true },
+  { name: 'answers', label: 'উত্তর আপলোড', icon: 'fa-file-import', adminOnly: false },
+  { name: 'lessons', label: 'লেসন প্ল্যান', icon: 'fa-book-open-reader', adminOnly: false },
+  { name: 'tools', label: 'ক্লাস টুলস', icon: 'fa-chalkboard-user', adminOnly: false },
+].filter(s => !s.adminOnly || AUTH.isAdmin()));
+
+const syncBadge = computed(() => {
+  if (!DB.online) return { cls: 'off', icon: 'fa-wifi', text: 'অফলাইন' };
+  if (ui.remoteError) return { cls: 'err', icon: 'fa-triangle-exclamation', text: 'সার্ভার ত্রুটি' };
+  if (ui.queueLen) return { cls: 'pending', icon: 'fa-cloud-arrow-up', text: `সিঙ্ক বাকি (${ui.queueLen})` };
+  return { cls: 'ok', icon: 'fa-circle-check', text: 'সিঙ্কড' };
+});
+
+const onSearch = debounce(() => {
+  ui.filters.query = searchText.value.trim();
+  ui.filters.shown = 30;
+  if (route.name !== 'bank') void router.push({ name: 'bank' });
+}, 250);
+
+function toggleTheme() {
+  ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
+  RICH_EDITOR.syncTheme();
+}
+
+function pickSubject(id: string) {
+  ui.filters.subjectId = id; ui.filters.chapterId = 'all'; ui.filters.shown = 30;
+  go('bank');
+}
+function quickPractice(mode: string) {
+  import('@/lib/actions').then(a => { a.startPractice(null, mode); go('practice'); });
+}
+function openAuth(mode: 'in' | 'up' | 'reset') { ui.authOpen = mode; }
+
+defineExpose({ pickSubject, quickPractice, openAuth });
+
+onMounted(async () => {
+  window.addEventListener('ms:pick-subject', (e: any) => pickSubject(e.detail));
+  window.addEventListener('ms:quick-practice', (e: any) => quickPractice(e.detail));
+  window.addEventListener('ms:open-auth', (e: any) => openAuth(e.detail || 'in'));
+
+  try { await AUTH.restore(); } catch (e) { console.warn('auth restore failed', e); }
+  await AUTH_UI_HANDLE(authDlg.value).catch(() => {});
+
+  const boot = LOADER.start('অ্যাপ চালু হচ্ছে…');
+  await LOADER.track(DB.loadBank(), 'প্রশ্নব্যাংক লোড হচ্ছে…');
+  LOADER.track(DB.loadUserData(), 'আপনার ডেটা আনা হচ্ছে…').catch(() => {});
+  void DB.flushQueue();
+  boot();
+  ui.ready = true;
+});
+
+watch(() => route.name, () => { RICH_EDITOR.destroyAll(); });
+
+onBeforeUnmount(() => { /* listeners are torn down with the app */ });
+</script>
+
+<template>
+  <LoaderBar />
+  <div class="app-shell">
+    <div v-if="ui.sidebarOpen" class="side-backdrop" @click="ui.sidebarOpen = false"></div>
+    <aside class="side" :class="{ open: ui.sidebarOpen }">
+      <div class="brand">
+        <div class="logo"><i class="fa-solid fa-graduation-cap"></i></div>
+        <div><b>My School</b><span>Subject Question Intelligence</span></div>
+      </div>
+      <nav class="nav">
+        <router-link v-for="n in nav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }">
+          <span class="ic"><i class="fa-solid" :class="n.icon"></i></span> {{ n.label }}
+          <span v-if="n.badge" class="cnt">{{ n.badge }}</span>
+        </router-link>
+
+        <template v-if="AUTH.isTeacher()">
+          <div class="nav-sep"></div>
+          <span class="nav-label">শিক্ষক এরিয়া</span>
+          <router-link v-for="n in staffNav" :key="n.name" :to="{ name: n.name }" :class="{ on: ui.route === n.name }">
+            <span class="ic"><i class="fa-solid" :class="n.icon"></i></span> {{ n.label }}
+          </router-link>
+        </template>
+      </nav>
+
+      <div class="foot">
+        <div style="margin-bottom:.5rem">
+          <button v-if="AUTH.isSignedIn()" class="acct" title="অ্যাকাউন্ট" @click="go('account')">
+            <span class="avatar">{{ esc(AUTH.displayName().trim().charAt(0) || '?') }}</span>
+            <span class="acct-meta">
+              <b>{{ AUTH.displayName() }}</b>
+              <span class="tiny muted">{{ AUTH.isAdmin() ? 'অ্যাডমিন' : 'শিক্ষক' }}</span>
+            </span>
+            <i class="fa-solid fa-chevron-down"></i>
+          </button>
+          <button v-else class="btn primary w-full" @click="ui.authOpen = 'in'"><i class="fa-solid fa-right-to-bracket"></i> শিক্ষক সাইন ইন</button>
+        </div>
+        <div class="row">
+          <span class="sync-badge" :class="syncBadge.cls"><i class="fa-solid" :class="syncBadge.icon"></i> {{ syncBadge.text }}</span>
+          <button class="btn icon ghost" title="ডার্ক / লাইট মোড" aria-label="থিম" @click="toggleTheme">
+            <i class="fa-solid" :class="ui.theme === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
+          </button>
+          <button class="btn icon ghost" title="সংখ্যা: বাংলা / English" @click="ui.bnNums = !ui.bnNums">{{ ui.bnNums ? '১২৩' : '123' }}</button>
+        </div>
+        <p class="tiny muted" style="margin:.5rem 0 0">ডিভাইস আইডি: <span class="kbd">{{ DB.deviceId.slice(0, 8) }}</span></p>
+      </div>
+    </aside>
+
+    <main>
+      <header class="top">
+        <button class="btn icon menu-btn" aria-label="মেনু" @click="ui.sidebarOpen = !ui.sidebarOpen"><i class="fa-solid fa-bars"></i></button>
+        <div class="search">
+          <span class="ic"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input v-model="searchText" class="input" type="search" placeholder="প্রশ্ন খুঁজুন… (বাংলা / English)" autocomplete="off" @input="onSearch" />
+        </div>
+        <button class="btn primary" @click="go('create')"><i class="fa-solid fa-circle-plus"></i> <span class="btn-label">প্রশ্ন তৈরি</span></button>
+      </header>
+
+      <router-view v-slot="{ Component }">
+        <component :is="Component" :key="route.name" />
+      </router-view>
+    </main>
+  </div>
+
+  <QuestionDetail />
+  <QuestionEditorModal />
+  <AuthDialog ref="authDlg" />
+  <ConfirmHost />
+  <ToastHost />
+  <PrintSheet />
+</template>
